@@ -1,0 +1,297 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Studio Brick Log</title>
+<style>:root{color-scheme:light;--ink:#222720;--muted:#535850;--line:#deddd7;--paper:#fff;--ground:#f6f5f1;--accent:#222720;--brand:#ffc527;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--ground)}
+*{box-sizing:border-box}body{margin:0}.shell{width:min(1160px,calc(100% - 40px));margin:auto}header{background:var(--ink);color:#fff;border-bottom:4px solid var(--brand)}.mast,.brand,.heading,.filters,.actions,.dialog-head{display:flex;align-items:center;gap:14px}.mast,.heading,.dialog-head{justify-content:space-between}.mast{min-height:84px}.brand strong,.brand span{display:block}.brand strong{font-size:21px}.brand div span{font-size:12px;letter-spacing:.12em;color:#f5e5af}.brand .mark{display:block;width:48px;height:48px;flex:none}.mast a{color:#fff;text-decoration:none;font-size:14px}nav{display:flex;gap:26px;border-bottom:1px solid var(--line)}nav a{padding:16px 1px 13px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent}nav a[aria-current]{color:var(--accent);font-weight:700;border-color:var(--brand)}main{padding:32px 0 60px}h1,h2,h3,p{margin:0}h1{font:750 clamp(32px,5vw,49px)/1.08 system-ui,sans-serif;letter-spacing:-.04em}h2{font:700 25px/1.2 system-ui,sans-serif;letter-spacing:-.025em}h3{font-size:17px}p{color:var(--muted);margin-top:8px}.heading{margin-bottom:25px}.filters,.actions{flex-wrap:wrap}.filters{margin-bottom:18px;align-items:end}.panel,.metric{background:var(--paper);border:1px solid var(--line);border-radius:12px}.panel{padding:20px;margin-bottom:17px}.metric{padding:16px 19px}.metric span{display:block;color:var(--muted);font-size:14px}.metric strong{display:block;font-size:29px;font-variant-numeric:tabular-nums}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:17px}button,input,select,textarea{font:inherit}button,.button{border:1px solid var(--line);color:var(--ink);background:white;border-radius:7px;padding:8px 13px;cursor:pointer;text-decoration:none}.primary{background:var(--brand);color:var(--ink);border-color:var(--brand);font-weight:700}.primary:hover{background:#f2b914}.primary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}button:disabled{opacity:.5;cursor:default}label{display:grid;gap:5px;font-size:14px;font-weight:650}input,select,textarea{min-width:0;border:1px solid #a8a79f;border-radius:7px;padding:8px 10px;background:white;color:var(--ink)}textarea{width:100%;min-height:130px}input[type=checkbox]{min-width:auto}table{width:100%;border-collapse:collapse;margin-top:13px;text-align:left;font-variant-numeric:tabular-nums}td,th{padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-size:14px;background:#f5f4f0}tr:last-child td{border-bottom:0}tfoot td{font-weight:750;background:#fff1c2}.table-scroll{overflow:auto}.link{padding:0;border:0;background:none;color:var(--accent);text-decoration:underline;text-underline-offset:3px}.empty{padding:18px 0;text-align:center;color:var(--muted)}dialog{width:min(740px,calc(100% - 26px));max-height:90vh;border:1px solid var(--line);border-radius:14px;padding:22px;color:var(--ink)}dialog::backdrop{background:#222720a0}.stack{display:grid;gap:12px;margin-top:14px}.error{color:#993f25}.notice{padding:9px 12px;border-radius:7px;background:#fff1c2;margin-bottom:15px}.periods{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.row{display:flex;gap:9px;align-items:end;flex-wrap:wrap}.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:white;padding:10px}.capture #report{margin-top:14px}.capture header,.capture nav,.capture .interactive{display:none}.capture main{padding-top:20px}.capture .capture-close{display:inline-block}.capture-close{display:none}.subtle{font-size:14px}.pill{font-size:13px;padding:4px 8px;background:#f2efe3;border-radius:5px}
+@media(max-width:740px){.heading{align-items:start;flex-direction:column}.metrics{grid-template-columns:1fr 1fr}.periods{grid-template-columns:1fr}.shell{width:calc(100% - 24px)}.panel{padding:12px}.mast{min-height:67px}}
+@media print{header,nav,.interactive,.capture-close,#status,dialog{display:none!important}body{background:white}.shell{width:100%}main{padding:0}.panel,.metric{break-inside:avoid}}
+
+.report-brand{display:none;align-items:center;gap:12px;margin-bottom:18px;padding-bottom:12px;border-bottom:3px solid var(--brand);font-weight:700}.report-brand img{display:block;flex:none}.capture .report-brand{display:flex}
+@media print{.report-brand{display:flex}}
+
+.quarter-dates{margin:8px 0 0;padding:0;list-style:none;color:var(--muted);font-size:14px}
+
+.survey-views{margin-bottom:16px}
+
+.snapshot-quarter{padding:14px 16px;margin-bottom:12px}
+.snapshot-quarter table{margin-top:8px;table-layout:fixed;min-width:470px}
+.snapshot-quarter th,.snapshot-quarter td{padding:6px 8px;text-align:right}
+.snapshot-quarter th:first-child,.snapshot-quarter td:first-child{width:28%;text-align:left;white-space:normal}
+.snapshot-quarter th{white-space:normal;background:#f4f4f2;color:var(--ink);vertical-align:top}
+.snapshot-quarter th small{display:block;margin-top:2px;font-size:12px;font-weight:400;color:var(--muted)}
+.snapshot-quarter tfoot td{background:#efefec}
+.snapshot-quarter .link{font:inherit}
+.capture .snapshot-quarter .link{color:inherit;text-decoration:none}
+
+tr.survey-awaiting td{background:#fff5d6}
+tr.survey-awaiting td:first-child{box-shadow:inset 3px 0 #c98a14}
+
+.bonus-goals{padding:12px 16px}
+.bonus-goals p{font-size:14px}
+.bonus-goals p strong{color:var(--ink);margin-right:8px}
+.goal-metric{display:inline-flex;align-items:baseline;gap:5px;font-weight:750}
+.goal-metric .link{color:inherit;font-weight:inherit}
+.goal-metric small{font-size:11px}
+.goal-max{color:#166534}
+.goal-target{color:#9a4308}
+.goal-min{color:#735800}
+.goal-below-min{color:#a12620}
+.goal-info{padding:0;width:18px;height:18px;border-radius:50%;margin-left:4px;font-size:11px;font-weight:700;vertical-align:middle}
+.snapshot-quarter td:not(:first-child){white-space:normal}
+
+body{background:transparent} main.shell{padding-top:18px}</style><script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
+</head><body>
+<nav class="shell" aria-label="Brick Log tools"><a id="brickView" href="#brick">Brick Log</a><a id="materialView" href="#materials">Material settings</a></nav>
+<main class="shell"><div id="status" role="status"></div><div id="view"></div></main>
+<dialog id="dialog"><div id="dialog-content"></div></dialog>
+<script>const view = document.querySelector('#view');
+const status = document.querySelector('#status');
+const dialog = document.querySelector('#dialog');
+const dialogContent = document.querySelector('#dialog-content');
+const materialTypes = ['Brick','Trim','Siding'];
+const filters = {brick:'',community:'',plan:'',elevation:'',hidden:false};
+let state, revision, pendingImport;
+const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+const key = value => String(value ?? '').trim().toLowerCase();
+const option = (value, label, current) => `<option value="${escapeHTML(value)}" ${String(value) === String(current) ? 'selected' : ''}>${escapeHTML(label)}</option>`;
+const select = (id, label, values, current) => `<label>${label}<select id="${id}">${values.map(entry => Array.isArray(entry) ? option(...entry, current) : option(entry, entry, current)).join('')}</select></label>`;
+const unique = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
+const action = (label, name, css = '', id = '') => `<button type="button" class="${css}" data-action="${name}" data-id="${escapeHTML(id)}">${label}</button>`;
+
+function tell(message, error = false) {
+  status.innerHTML = message ? `<div class="notice ${error ? 'error' : ''}">${escapeHTML(message)}</div>` : '';
+}
+
+async function loadState() {
+  const response = await fetch('/.netlify/functions/studio-hub-state');
+  if (!response.ok) throw Error(await response.text());
+  ({ state, revision } = await response.json());
+}
+
+async function save(next) {
+  const response = await fetch('/.netlify/functions/studio-hub-state', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ revision, state: next })
+  });
+  if (!response.ok) throw Error(await response.text());
+  ({ revision } = await response.json());
+  state = next;
+  sendBrickSummary();
+}
+
+function openDialog(title, html) {
+  dialogContent.innerHTML = `<div class="dialog-head"><h2>${escapeHTML(title)}</h2>${action('Close','close')}</div>${html}`;
+  if (!dialog.open) dialog.showModal();
+}
+
+function heading(title, description, buttons = '') {
+  return `<div class="heading"><div><h1>${title}</h1><p>${description}</p></div><div class="actions interactive">${buttons}</div></div>`;
+}
+
+function table(headers, rows, footer = '', showEmpty = true) {
+  return `<div class="table-scroll"><table><thead><tr>${headers.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : showEmpty ? `<tr><td class="empty" colspan="${headers.length}">No records to show.</td></tr>` : ''}</tbody>${footer ? `<tfoot>${footer}</tfoot>` : ''}</table></div>`;
+}
+const tr = (cells, rowClass = '') => `<tr${rowClass ? ` class="${rowClass}"` : ''}>${cells.map(cell => `<td>${cell}</td>`).join('')}</tr>`;
+
+function brickLog() {
+  const homes = state.homes.filter(home => filters.hidden || !home.hidden);
+  const materials = unique([...state.materials.filter(item => item.type === 'Brick').map(item => item.name), ...homes.map(home => home.Brick)]);
+  const stages = ['brick','community','plan','elevation'];
+  let filtered = homes;
+  let inputs = '';
+  for (const field of stages) {
+    const values = field === 'brick' ? materials : unique(filtered.map(home => home[field]));
+    if (filters[field] && !values.includes(filters[field])) filters[field] = '';
+    inputs += select(field, field[0].toUpperCase() + field.slice(1), [['','All'], ...values], filters[field]);
+    if (filters[field]) filtered = filtered.filter(home => home[field === 'brick' ? 'Brick' : field] === filters[field]);
+  }
+  return heading('Brick Log','Find exterior selections by brick, community, plan, and elevation.',action('Import addresses','import-homes','primary')) +
+    `<div class="filters">${inputs}<label><span><input id="hidden" type="checkbox" ${filters.hidden ? 'checked' : ''}> Include hidden</span></label></div><section class="panel"><div class="heading"><h2>Addresses</h2><span class="pill">${filtered.length} addresses</span></div>
+    ${table(['Address','Community','Plan','Elevation','Brick','Trim','Siding',''], filtered.map(home => tr([escapeHTML(home.address) + (home.hidden ? ' <span class="pill">Hidden</span>' : ''), ...['community','plan','elevation',...materialTypes].map(field => escapeHTML(home[field] || '—')), action('Edit selections','home','link',home.id)])))}</section>`;
+}
+
+function catalog() {
+  return heading('Material catalog','Mark discontinued materials inactive or hide the affected addresses.') +
+    `<section class="panel"><div class="stack"><div>${action('Add material','new-material','primary')}</div>
+    ${table(['Type','Material','Status','Addresses',''], [...state.materials].sort((a,b) => a.name.localeCompare(b.name)).map(item => tr([item.type, escapeHTML(item.name), item.active ? 'Active' : 'Inactive', state.homes.filter(home => home[item.type] === item.name).length, action('Edit','material','link',item.id)])))}</div></section>`;
+}
+
+function render() {
+  if (!state) return;
+  const admin = location.hash === '#materials';
+  document.querySelector('#brickView').toggleAttribute('aria-current',!admin);
+  document.querySelector('#materialView').toggleAttribute('aria-current',admin);
+  view.innerHTML = admin ? catalog() : brickLog();
+}
+function homeEditor(id) {
+  const home = state.homes.find(row => row.id === id);
+  openDialog(home.address,`<p>${[home.community,home.plan,home.elevation].map(escapeHTML).join(' · ')}</p>
+   <form id="home-form" class="stack" data-id="${escapeHTML(id)}">${materialTypes.map(type => `<label>${type}<input name="${type}" list="list-${type}" value="${escapeHTML(home[type] || '')}" placeholder="Choose or type a material" maxlength="180"></label><datalist id="list-${type}">${unique(state.materials.filter(item => item.type === type && item.active).map(item => item.name)).map(name => option(name,name,'')).join('')}</datalist>`).join('')}
+   <label><span><input type="checkbox" name="hidden" ${home.hidden ? 'checked' : ''}> Hide this address from the log</span></label><button class="primary">Save selections</button><p class="error" role="alert"></p></form>`);
+}
+
+function materialEditor(id) {
+  const item = state.materials.find(row => row.id === id);
+  openDialog(item ? 'Edit material' : 'Add material',`<form id="material-form" class="stack" data-id="${escapeHTML(id)}">
+  <label>Type<select name="type" ${item ? 'disabled' : ''}>${materialTypes.map(type => option(type,type,item?.type)).join('')}</select></label>
+  <label>Name<input name="name" required maxlength="180" value="${escapeHTML(item?.name)}"></label>
+  <label><span><input type="checkbox" name="active" ${item?.active === false ? '' : 'checked'}> Active in dropdowns</span></label>
+  ${item ? '<label><span><input type="checkbox" name="hide"> Hide all addresses using this material</span></label>' : ''}
+  <button class="primary">Save material</button><p class="error" role="alert"></p></form>`);
+}
+
+function updateHome(form) {
+  const values = new FormData(form);
+  const materials = [...state.materials];
+  const home = {...state.homes.find(item => item.id === form.dataset.id), hidden:values.has('hidden')};
+  for (const type of materialTypes) {
+    const name = String(values.get(type)).trim();
+    const existing = materials.find(item => item.type === type && key(item.name) === key(name));
+    if (existing && !existing.active && key(home[type]) !== key(name)) throw Error(`${existing.name} is inactive.`);
+    if (name && !existing) materials.push({id:crypto.randomUUID(),type,name,active:true});
+    home[type] = existing?.name || name;
+  }
+  return {...state,materials,homes:state.homes.map(item => item.id === home.id ? home : item)};
+}
+
+function updateMaterial(form) {
+  const values = new FormData(form);
+  const previous = state.materials.find(item => item.id === form.dataset.id);
+  const name = String(values.get('name')).trim();
+  const type = previous?.type || values.get('type');
+  if (!name) throw Error('Enter a material name.');
+  if (state.materials.some(item => item.id !== previous?.id && item.type === type && key(item.name) === key(name))) throw Error('This material already exists.');
+  const entry = {id:previous?.id || crypto.randomUUID(), type, name, active:values.has('active')};
+  const materials = [...state.materials.filter(item => item.id !== entry.id),entry];
+  const homes = state.homes.map(home => previous && home[type] === previous.name ?
+    {...home,[type]:name,hidden:home.hidden || values.has('hide')} : home);
+  return {...state,materials,homes};
+}
+
+
+const columns = ['Community','Address','Plan','Elevation'];
+const homeKey = row => [row.community,row.address].map(key).join('\u0000');
+
+function importAddresses() {
+  pendingImport = null;
+  openDialog('Import addresses',`<p>Upload an Excel or CSV file, or paste cells with the Community, Address, Plan, and Elevation headings.</p>
+    <form id="import-form" class="stack">
+    <label>Spreadsheet<input name="file" type="file" accept=".xlsx,.xls,.csv,.tsv"></label>
+    <label>Paste from Excel<textarea name="paste" placeholder="Community | Address | Plan | Elevation"></textarea></label>
+    <div class="actions"><a class="button" download="homes-template.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(columns.join(',')+'\n')}">Download template</a><button class="primary">Review import</button></div>
+    <div id="import-preview"></div><p class="error" role="alert"></p></form>`);
+}
+
+async function reviewAddresses(form) {
+  pendingImport = null;
+  const preview = form.querySelector('#import-preview');
+  preview.replaceChildren();
+  const file = form.elements.file.files[0];
+  const paste = form.elements.paste.value.trim();
+  if (!file && !paste) throw Error('Choose a file or paste rows from Excel.');
+  if (file && paste) throw Error('Choose one import source.');
+  if (file?.size > 10000000) throw Error('Choose a spreadsheet under 10 MB.');
+  if (!window.XLSX) throw Error('The spreadsheet reader did not load. Refresh the page and try again.');
+  const book = file ? XLSX.read(await file.arrayBuffer(),{type:'array',raw:true})
+    : XLSX.read(paste,{type:'string',raw:true,FS:paste.includes('\t')?'\t':','});
+  const sheet = book.Sheets[book.SheetNames[0]];
+  if (!sheet) throw Error('The workbook has no sheets.');
+  const matrix = XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',blankrows:true,raw:true});
+  const first = matrix.findIndex(row => row.some(cell => String(cell).trim()));
+  if (first < 0) throw Error('No data rows found.');
+  const header = matrix[first].map(key).map(name => name === 'elecation' ? 'elevation' : name);
+  const missing = columns.filter(name => !header.includes(key(name)));
+  if (missing.length) throw Error('Missing columns: ' + missing.join(', '));
+  const original = new Map(state.homes.map(row => [homeKey(row),row]));
+  const next = new Map(original);
+  const seen = new Set();
+  let added = 0;
+  let updated = 0;
+  for (const [offset,cells] of matrix.slice(first + 1).entries()) {
+    if (cells.every(cell => !String(cell).trim())) continue;
+    const row = Object.fromEntries(columns.map(key).map(name => [name,String(cells[header.indexOf(name)] ?? '').trim()]));
+    const line = first + offset + 2;
+    if (Object.values(row).some(value => !value)) throw Error(`Row ${line}: Community, Address, Plan, and Elevation are required.`);
+    const identity = homeKey(row);
+    if (seen.has(identity)) throw Error(`Row ${line}: Duplicate address and community in this import.`);
+    seen.add(identity);
+    const existing = original.get(identity);
+    if (existing) updated++;
+    else added++;
+    next.set(identity,{id:crypto.randomUUID(),...existing,...row});
+  }
+  if (!added && !updated) throw Error('No data rows found.');
+  pendingImport = {homes:[...next.values()],added,updated};
+  preview.innerHTML = `<div class="notice">${added} new · ${updated} existing</div>${action('Save import','commit-import','primary')}`;
+}
+
+function sendBrickSummary() {
+  if (window.parent === window) return;
+  const rows = state.homes.filter(home => !home.hidden && !String(home.Brick ?? '').trim());
+  const addresses = rows.slice(0,10).map(({address,community}) => ({address,community}));
+  window.parent.postMessage({type:'studio-brick-summary',count:rows.length,addresses},location.origin);
+}
+
+document.addEventListener('change',event => {
+  const {id,value,checked} = event.target;
+  if (Object.hasOwn(filters,id)) {
+    filters[id] = id === 'hidden' ? checked : value;
+    render();
+  }
+});
+function invalidateImport(event) {
+  const preview = event.target.closest('#import-form')?.querySelector('#import-preview');
+  if (preview) {
+    pendingImport = null;
+    preview.replaceChildren();
+  }
+}
+document.addEventListener('input',invalidateImport);
+document.addEventListener('change',invalidateImport);
+document.addEventListener('click',async event => {
+  const button = event.target.closest('[data-action]');
+  if (!button || !state) return;
+  const {action:name,id} = button.dataset;
+  if (name === 'close') return dialog.close();
+  if (name === 'import-homes') return importAddresses();
+  if (name === 'home') return homeEditor(id);
+  if (name === 'material' || name === 'new-material') return materialEditor(id);
+  if (name !== 'commit-import' || !pendingImport) return;
+  button.disabled = true;
+  const {homes,added,updated} = pendingImport;
+  try {
+    await save({...state,homes});
+    pendingImport = null;
+    dialog.close();
+    tell(`Import saved. ${added} new and ${updated} updated.`);
+    render();
+  } catch (error) {
+    dialog.querySelector('.error').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+document.addEventListener('submit',async event => {
+  const form = event.target;
+  const handlers = {'home-form':updateHome,'material-form':updateMaterial};
+  if (form.id !== 'import-form' && !Object.hasOwn(handlers,form.id)) return;
+  event.preventDefault();
+  const button = form.querySelector('button:not([type="button"])');
+  const errorNode = form.querySelector('.error');
+  errorNode.textContent = '';
+  button.disabled = true;
+  try {
+    if (form.id === 'import-form') return await reviewAddresses(form);
+    await save(handlers[form.id](form));
+    dialog.close();
+    tell('Changes saved.');
+    render();
+  } catch (error) {
+    errorNode.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+window.addEventListener('hashchange',() => {tell('');render();});
+tell('Loading Brick Log…');
+loadState().then(() => {tell('');render();sendBrickSummary();}).catch(error => tell(error.message,true));
+</script></body></html>
