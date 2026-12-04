@@ -106,7 +106,7 @@ function brickLog() {
   }
   return heading('Brick Log','Find exterior selections by brick, community, plan, and elevation.',action('Import addresses','import-homes','primary')) +
     `<div class="filters">${inputs}<label><span><input id="hidden" type="checkbox" ${filters.hidden ? 'checked' : ''}> Include hidden</span></label></div><section class="panel"><div class="heading"><h2>Addresses</h2><span class="pill">${filtered.length} addresses</span></div>
-    ${table(['Address','Community','Plan','Elevation','Brick','Trim','Siding',''], filtered.map(home => tr([escapeHTML(home.address) + (home.hidden ? ' <span class="pill">Hidden</span>' : ''), ...['community','plan','elevation',...materialTypes].map(field => escapeHTML(home[field] || '—')), action('Edit selections','home','link',home.id)])))}</section>`;
+    ${table(['Address','Community','Plan','Elevation','Brick','Trim','Siding','Stone',''], filtered.map(home => tr([escapeHTML(home.address) + (home.hidden ? ' <span class="pill">Hidden</span>' : ''), ...['community','plan','elevation',...materialTypes].map(field => escapeHTML(home[field] || '—')), escapeHTML(home.Stone || (home.hasStone ? 'Awaiting selection' : '—')), action('Edit selections','home','link',home.id)])))}</section>`;
 }
 
 function catalog() {
@@ -124,8 +124,13 @@ function render() {
 }
 function homeEditor(id) {
   const home = state.homes.find(row => row.id === id);
+  const hasStone = Boolean(home.hasStone || home.Stone);
   openDialog(home.address,`<p>${[home.community,home.plan,home.elevation].map(escapeHTML).join(' · ')}</p>
    <form id="home-form" class="stack" data-id="${escapeHTML(id)}">${materialTypes.map(type => `<label>${type}<input name="${type}" list="list-${type}" value="${escapeHTML(home[type] || '')}" placeholder="Choose or type a material" maxlength="180"></label><datalist id="list-${type}">${unique(state.materials.filter(item => item.type === type && item.active).map(item => item.name)).map(name => option(name,name,'')).join('')}</datalist>`).join('')}
+   <label><span><input type="checkbox" name="hasStone" aria-controls="stone-selection" ${hasStone ? 'checked' : ''}> House has stone</span></label>
+   <div id="stone-selection" ${hasStone ? '' : 'hidden'}>
+     <label>Stone selection<input name="Stone" value="${escapeHTML(home.Stone || '')}" maxlength="180" ${hasStone ? '' : 'disabled'}></label>
+   </div>
    <label><span><input type="checkbox" name="hidden" ${home.hidden ? 'checked' : ''}> Hide this address from the log</span></label><button class="primary">Save selections</button><p class="error" role="alert"></p></form>`);
 }
 
@@ -150,6 +155,8 @@ function updateHome(form) {
     if (name && !existing) materials.push({id:crypto.randomUUID(),type,name,active:true});
     home[type] = existing?.name || name;
   }
+  home.hasStone = values.has('hasStone');
+  home.Stone = home.hasStone ? String(values.get('Stone') ?? '').trim().slice(0,180) : '';
   return {...state,materials,homes:state.homes.map(item => item.id === home.id ? home : item)};
 }
 
@@ -244,6 +251,11 @@ function sendBrickSummary() {
 
 document.addEventListener('change',event => {
   const {id,value,checked} = event.target;
+  if (event.target.matches('#home-form [name="hasStone"]')) {
+    const field = event.target.form.querySelector('#stone-selection');
+    field.hidden = !checked;
+    field.querySelector('input').disabled = !checked;
+  }
   if (Object.hasOwn(filters,id)) {
     filters[id] = id === 'hidden' ? checked : value;
     render();
