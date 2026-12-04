@@ -1282,6 +1282,14 @@
     .hub-home { grid-column: 1 / -1; }
     .hub-home h2 { margin: 0 0 16px; color: #222720; font-size: 1.5rem; }
     .hub-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; }
+    .hub-home-booking-layout { display: grid; grid-template-columns: minmax(0, 760px) minmax(0, 1fr); gap: 14px; align-items: start; margin-bottom: 14px; }
+    @media (min-width: 801px) and (max-width: 1220px) {
+      .hub-home-booking-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+    }
+    @media (max-width: 800px) {
+      .hub-home-booking-layout { grid-template-columns: minmax(0, 1fr); }
+    }
+    #hubBookingOverview { max-width: 760px; }
     .hub-overview-card { padding: 18px 20px; }
     .hub-overview-card h3 { margin: 0; font-size: 1.05rem; }
     .hub-overview-card h3 a { color: #222720; text-underline-offset: 4px; }
@@ -1343,16 +1351,18 @@
         </section>
         <section class="hub-home" id="hub-home" data-hub-panel>
           <h2>Studio overview</h2>
-          <article class="hub-column hub-overview-card">
-            <h3><a href="#hub-booking">Booking calendar</a></h3>
-            <iframe id="hubBookingOverview" title="Today’s calendar and unconfirmed requests" style="display:block;width:100%;height:260px;border:0"></iframe>
-          </article>
-          <div class="hub-overview">
+          <div class="hub-home-booking-layout">
+            <article class="hub-column hub-overview-card">
+              <h3><a href="#hub-booking">Booking calendar</a></h3>
+              <iframe id="hubBookingOverview" title="Today’s calendar and unconfirmed requests" style="display:block;width:100%;height:260px;border:0"></iframe>
+            </article>
             <article class="hub-column hub-overview-card">
               <h3><a href="#hub-lookbook">Recent Lookbooks</a></h3>
               <p>Active Lookbooks updated in the past 3 days.</p>
               <div id="recentLookbooks">Loading recent Lookbooks…</div>
             </article>
+          </div>
+          <div class="hub-overview">
             <article class="hub-column hub-overview-card">
               <h3><a href="#hub-previews">Untracked Preview sign-ins</a></h3>
               <p>Newest sign-ins awaiting tracking.</p>
