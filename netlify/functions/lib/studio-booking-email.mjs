@@ -20,3 +20,4 @@ export async function sendBookingEmail(config,event,fetcher=fetch) {
   });
   if (!response.ok) throw new Error(`Netlify Forms returned HTTP ${response.status}.`);
 }
+
