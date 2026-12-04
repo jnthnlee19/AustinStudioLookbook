@@ -1322,6 +1322,7 @@
         <a href="#hub-plot-maps" data-hub-tab>Plot Map</a>
         <a href="#hub-brick" data-hub-tab>Brick Log</a>
         <a href="#hub-scorecard" data-hub-tab>Scorecard</a>
+        <a href="#hub-booking" data-hub-tab>Booking</a>
         <a href="#hub-misc" data-hub-tab>Misc</a>
       </nav>
 
@@ -1337,8 +1338,15 @@
         <section id="hub-scorecard" data-hub-panel hidden>
           <iframe id="hubScorecardFrame" class="hub-scorecard-frame" title="Survey Scorecard" src="/studio-scorecard.html"></iframe>
         </section>
+        <section id="hub-booking" data-hub-panel hidden>
+          <iframe id="hubBookingFrame" class="hub-scorecard-frame" title="Studio Booking"></iframe>
+        </section>
         <section class="hub-home" id="hub-home" data-hub-panel>
           <h2>Studio overview</h2>
+          <article class="hub-column hub-overview-card">
+            <h3><a href="#hub-booking">Booking calendar</a></h3>
+            <iframe id="hubBookingOverview" title="Today’s calendar and unconfirmed requests" style="display:block;width:100%;height:260px;border:0"></iframe>
+          </article>
           <div class="hub-overview">
             <article class="hub-column hub-overview-card">
               <h3><a href="#hub-lookbook">Recent Lookbooks</a></h3>
@@ -3272,6 +3280,15 @@
       const tabs = [...document.querySelectorAll("[data-hub-tab]")];
       const panels = [...grid.querySelectorAll("[data-hub-panel]")];
 
+      const bookingPage = location.pathname.startsWith("/booking-preview/") ? "/booking-preview/hub-booking/" : "/studio-booking/";
+      const bookingOverview = document.getElementById("hubBookingOverview");
+      const bookingFrame = document.getElementById("hubBookingFrame");
+      window.addEventListener("message", event => {
+        if (event.origin !== location.origin || event.source !== bookingOverview.contentWindow || event.data?.type !== "studio-booking-overview-height") return;
+        const height = Number(event.data.height);
+        if (height > 0 && height < 10000) bookingOverview.style.height = Math.ceil(height + 2) + "px";
+      });
+
       let previousPanel;
       function showHubSection() {
         const [hash,query] = window.location.hash.split("?",2);
@@ -3285,6 +3302,14 @@
           else if (previousPanel && previousPanel !== panelId) frame.contentWindow.location.reload();
         } else if (panelId === "hub-scorecard" && previousPanel && previousPanel !== panelId) {
           document.getElementById("hubScorecardFrame").contentWindow.location.reload();
+        }
+        if (previousPanel !== panelId) {
+          const bookingView = panelId === "hub-home" ? bookingOverview : panelId === "hub-booking" ? bookingFrame : null;
+          if (bookingView) {
+            const path = bookingPage + (panelId === "hub-home" ? "?view=overview" : "?view=studio");
+            if (bookingView.getAttribute("src") === path) bookingView.contentWindow.location.reload();
+            else bookingView.src = path;
+          }
         }
         previousPanel = panelId;
 
