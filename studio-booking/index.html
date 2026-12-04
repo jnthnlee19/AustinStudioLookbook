@@ -171,7 +171,7 @@ function manualTimes(type) {
   }).join('');
 }
 function manualBookingForm() {
-  const customers=studio.customers.filter(row=>row.token && row.appointments.length<steps.length);
+  const customers=studio.customers.filter(row=>row.token && !row.archivedAt && row.appointments.length<steps.length);
   return `<details class="manual-booking"><summary>Manually book an appointment</summary>
     <form data-form="manual" class="stack">
       <p>Pick a custom time in Central time. The appointment takes up the consultant’s time on the booking calendar.</p>
@@ -227,7 +227,8 @@ async function copyBookingEmail() {
   tell('Email selected. Press Ctrl+C or Command+C, then paste it into Outlook.');
 }
 function requestRow(row) {
-  return `<li><div class="between"><div><strong>${h(row.name)}</strong>${homeDetails(row)?`<p>${homeDetails(row)}</p>`:''}<p>${row.token?`${row.appointments.length} of 3 requested · Due ${dateLabel(datePlus(row.issued,20))}`:'One-off appointment'}</p></div>${row.token?`<button data-copy="${h(linkFor(row.token))}">Copy resume link</button>`:''}</div>
+  return `<li><div class="between"><div><strong>${h(row.name)}</strong>${homeDetails(row)?`<p>${homeDetails(row)}</p>`:''}<p>${row.token?`${row.appointments.length} of 3 requested · Due ${dateLabel(datePlus(row.issued,20))}`:'One-off appointment'}</p></div><div class="row">${row.token&&!row.archivedAt?`<button data-copy="${h(linkFor(row.token))}">Copy resume link</button>`:''}
+      <button type="button" data-customer-archive="${h(row.id)}" data-archive-action="${row.archivedAt?'restore-customer':'archive-customer'}">${row.archivedAt?'Restore':'Archive'}</button></div></div>
   ${row.appointments.map(appointment=>`<form data-form="reassign" data-id="${h(row.id)}" data-type="${appointment.type}" class="row stack-line"><span>${names[appointment.type]} · ${dateLabel(appointment.date)} · ${timeLabel(appointment.time)}</span><label>Consultant<select name="consultant">${staff.map(name=>`<option ${name===appointment.consultant?'selected':''}>${name}</option>`).join('')}</select></label><button>Reassign</button>${appointment.confirmedAt?'<strong class="confirmed-label">Confirmed</strong>':confirmButton(row.id,appointment.type,row.name)}<button type="button" data-cancel="${h(row.id)}" data-type="${appointment.type}" data-date="${appointment.date}" data-time="${appointment.time}" data-appointment-id="${h(appointment.id)}" data-confirmed="${Boolean(appointment.confirmedAt)}">${appointment.confirmedAt?'Cancel appointment':'Reject request'}</button></form>`).join('')}</li>`;
 }
 function fullyConfirmed(row) {
@@ -237,8 +238,10 @@ function fullyConfirmed(row) {
 }
 function studioView(){
   const requests=studio.customers.filter(row=>row.token || row.appointments.length);
-  const confirmed=requests.filter(fullyConfirmed);
-  const active=requests.filter(row=>!fullyConfirmed(row));
+  const archived=studio.customers.filter(row=>row.archivedAt);
+  const confirmed=requests.filter(row=>!row.archivedAt && fullyConfirmed(row));
+  const active=requests.filter(row=>!row.archivedAt && !fullyConfirmed(row));
+  const archiveOpen=document.querySelector('#archived-requests')?.open;
   const historyOpen=document.querySelector('#confirmed-requests')?.open;
   const invite=inviteToken ? studio.customers.find(row=>row.token===inviteToken) : null;
   const daily=calendarView==='day';
@@ -257,6 +260,11 @@ function studioView(){
   ${confirmed.length?`<details class="confirmed-requests" id="confirmed-requests" ${historyOpen?'open':''}>
     <summary>Fully confirmed (${confirmed.length})</summary>
     <ul class="request-list">${confirmed.map(requestRow).join('')}</ul>
+  </details>`:''}
+  ${archived.length?`<details class="confirmed-requests" id="archived-requests" ${archiveOpen?'open':''}>
+    <summary>Archived (${archived.length})</summary>
+    <p>Booking links are paused. Cancel any remaining appointments here to reopen their slots.</p>
+    <ul class="request-list">${archived.map(requestRow).join('')}</ul>
   </details>`:''}</section>
   </div>
   <section class="panel"><h2>HomePro booking links</h2><div class="row stack-line">${studio.homePro.map(link=>`<a class="button" href="${h(link.url)}" target="_blank" rel="noopener">${h(link.label)}</a>`).join('')}</div></section>`;
@@ -288,10 +296,10 @@ async function load(){
 document.addEventListener('click',async event=>{
   const button=event.target.closest('button');
   if(!button)return;
-  const {book,time,copy,shift,calendarView:view,day,dayBlock,slotDate,blockId,confirm,cancel,type,date,appointmentId,confirmed}=button.dataset;
+  const {book,time,copy,shift,calendarView:view,day,dayBlock,slotDate,blockId,confirm,cancel,type,date,appointmentId,confirmed,customerArchive,archiveAction}=button.dataset;
   const today=button.hasAttribute('data-today');
   const copyEmail=button.hasAttribute('data-copy-email');
-  if(!book&&!copy&&!copyEmail&&!shift&&!view&&!day&&!today&&!dayBlock&&!slotDate&&!confirm&&!cancel)return;
+  if(!book&&!copy&&!copyEmail&&!shift&&!view&&!day&&!today&&!dayBlock&&!slotDate&&!confirm&&!cancel&&!customerArchive)return;
   if(cancel && !window.confirm(confirmed==='true' ?
     'Cancel this appointment in the Studio calendar? If it was booked in C3, cancel it there as well.' :
     'Reject this request and release the time?'))return;
@@ -310,6 +318,11 @@ document.addEventListener('click',async event=>{
       if(day) {selectedDate=day; calendarView='day';}
       if(today) {selectedDate=chicagoDate(); calendarView='day';}
       await load();tell('');
+    }else if(customerArchive){
+      await api('studio',{}, {action:archiveAction,id:customerArchive});
+      if (archiveAction==='archive-customer' && inviteToken && studio.customers.some(row=>row.id===customerArchive && row.token===inviteToken)) inviteToken='';
+      await load();
+      tell(archiveAction==='archive-customer'?'Customer archived.':'Customer restored.');
     }else{
       const update=cancel?{action:'cancel',id:cancel,type,date,time:Number(time),appointmentId}:confirm?{action:'confirm',id:confirm,type}:blockId?{action:'unblock',id:blockId}:dayBlock?
         {action:'block',date:dayBlock,consultant:'Studio'}:{action:'block-slot',date:slotDate,time:Number(time)};
