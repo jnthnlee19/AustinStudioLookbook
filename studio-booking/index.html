@@ -57,6 +57,9 @@ button.slot:hover{border-color:#72673c}
 .booking-email-body p{margin:0 0 12px;color:inherit}
 .booking-email-body p:last-child{margin-bottom:0}
 .booking-email-body a{font-weight:750;text-underline-offset:3px}
+
+.confirmed-requests{margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+.confirmed-requests summary{font-weight:700;cursor:pointer}
 </style></head>
 <body><header><div class="shell mast"><div class="mark" aria-hidden="true">KB</div><div><span>AUSTIN DESIGN STUDIO</span><strong>Appointments</strong></div></div></header>
 <main class="shell"><div id="status" aria-live="polite"></div><div id="app">Loading appointments…</div></main>
@@ -223,7 +226,20 @@ async function copyBookingEmail() {
   selection.addRange(range);
   tell('Email selected. Press Ctrl+C or Command+C, then paste it into Outlook.');
 }
+function requestRow(row) {
+  return `<li><div class="between"><div><strong>${h(row.name)}</strong>${homeDetails(row)?`<p>${homeDetails(row)}</p>`:''}<p>${row.token?`${row.appointments.length} of 3 requested · Due ${dateLabel(datePlus(row.issued,20))}`:'One-off appointment'}</p></div>${row.token?`<button data-copy="${h(linkFor(row.token))}">Copy resume link</button>`:''}</div>
+  ${row.appointments.map(appointment=>`<form data-form="reassign" data-id="${h(row.id)}" data-type="${appointment.type}" class="row stack-line"><span>${names[appointment.type]} · ${dateLabel(appointment.date)} · ${timeLabel(appointment.time)}</span><label>Consultant<select name="consultant">${staff.map(name=>`<option ${name===appointment.consultant?'selected':''}>${name}</option>`).join('')}</select></label><button>Reassign</button>${appointment.confirmedAt?'<strong class="confirmed-label">Confirmed</strong>':confirmButton(row.id,appointment.type,row.name)}<button type="button" data-cancel="${h(row.id)}" data-type="${appointment.type}" data-date="${appointment.date}" data-time="${appointment.time}" data-appointment-id="${h(appointment.id)}" data-confirmed="${Boolean(appointment.confirmedAt)}">${appointment.confirmedAt?'Cancel appointment':'Reject request'}</button></form>`).join('')}</li>`;
+}
+function fullyConfirmed(row) {
+  return row.token
+    ? steps.every(type=>row.appointments.some(appointment=>appointment.type===type && appointment.confirmedAt))
+    : row.appointments.length>0 && row.appointments.every(appointment=>appointment.confirmedAt);
+}
 function studioView(){
+  const requests=studio.customers.filter(row=>row.token || row.appointments.length);
+  const confirmed=requests.filter(fullyConfirmed);
+  const active=requests.filter(row=>!fullyConfirmed(row));
+  const historyOpen=document.querySelector('#confirmed-requests')?.open;
   const invite=inviteToken ? studio.customers.find(row=>row.token===inviteToken) : null;
   const daily=calendarView==='day';
   const heading=daily?dateLabel(selectedDate):`Week of ${dateLabel(weekStart(selectedDate))}`;
@@ -235,10 +251,13 @@ function studioView(){
   ${manualBookingForm()}
   <div class="${daily?'day-calendar':'calendar'}">${(daily?[studio.selectedDay]:studio.calendar).map(day=>calendarDay(day,daily)).join('')}</div></section>
   <div class="studio-booking-workspace"><section class="panel"><h2>Customer booking link</h2><form data-form="invite" class="stack"><label>Customer name<input name="name" required maxlength="120"></label><label>Community<input name="community" required maxlength="180"></label><label>Address<input name="address" required maxlength="180"></label><label>Plan<input name="plan" required maxlength="180"></label><div><button class="primary">Create booking link</button></div></form>
-  ${invite?`<div class="stack"><div class="row"><button type="button" class="primary" data-copy-email>Copy email</button><button type="button" data-copy="${h(linkFor(invite.token))}">Copy link only</button></div><div id="booking-email-body" class="booking-email-body" aria-label="Customer email preview">${bookingEmail(invite)}</div></div>`:''}</section>
+  ${invite?`<div class="stack"><div class="row"><button type="button" class="primary" data-copy-email>Copy email</button><button type="button" data-copy="${h(linkFor(invite.token))}">Copy link only</button></div><div id="booking-email-body" class="booking-email-body" aria-label="Request history preview">${bookingEmail(invite)}</div></div>`:''}</section>
   <section class="panel"><h2>Customer requests</h2><p>Book the appointment in C3, then confirm it here. Reassigning Selection or Final moves both appointments together when both are booked.</p>
-  <ul class="request-list">${studio.customers.filter(row=>row.token || row.appointments.length).map(row=>`<li><div class="between"><div><strong>${h(row.name)}</strong>${homeDetails(row)?`<p>${homeDetails(row)}</p>`:''}<p>${row.token?`${row.appointments.length} of 3 requested · Due ${dateLabel(datePlus(row.issued,20))}`:'One-off appointment'}</p></div>${row.token?`<button data-copy="${h(linkFor(row.token))}">Copy resume link</button>`:''}</div>
-  ${row.appointments.map(appointment=>`<form data-form="reassign" data-id="${h(row.id)}" data-type="${appointment.type}" class="row stack-line"><span>${names[appointment.type]} · ${dateLabel(appointment.date)} · ${timeLabel(appointment.time)}</span><label>Consultant<select name="consultant">${staff.map(name=>`<option ${name===appointment.consultant?'selected':''}>${name}</option>`).join('')}</select></label><button>Reassign</button>${appointment.confirmedAt?'<strong class="confirmed-label">Confirmed</strong>':confirmButton(row.id,appointment.type,row.name)}<button type="button" data-cancel="${h(row.id)}" data-type="${appointment.type}" data-date="${appointment.date}" data-time="${appointment.time}" data-appointment-id="${h(appointment.id)}" data-confirmed="${Boolean(appointment.confirmedAt)}">${appointment.confirmedAt?'Cancel appointment':'Reject request'}</button></form>`).join('')}</li>`).join('')||'<li>No customer links created.</li>'}</ul></section>
+  <ul class="request-list">${active.map(requestRow).join('')||'<li>No active customer requests.</li>'}</ul>
+  ${confirmed.length?`<details class="confirmed-requests" id="confirmed-requests" ${historyOpen?'open':''}>
+    <summary>Fully confirmed (${confirmed.length})</summary>
+    <ul class="request-list">${confirmed.map(requestRow).join('')}</ul>
+  </details>`:''}</section>
   </div>
   <section class="panel"><h2>HomePro booking links</h2><div class="row stack-line">${studio.homePro.map(link=>`<a class="button" href="${h(link.url)}" target="_blank" rel="noopener">${h(link.label)}</a>`).join('')}</div></section>`;
 }
