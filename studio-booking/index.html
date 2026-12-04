@@ -52,6 +52,11 @@ button.slot:hover{border-color:#72673c}
 .studio-booking-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px;align-items:start}
 .calendar-confirm{margin-top:7px;padding:5px 9px;font-size:14px;font-weight:650}
 @media(max-width:760px){.studio-booking-workspace{grid-template-columns:1fr;gap:0}}
+
+.booking-email-body{border:1px solid var(--line);border-radius:8px;padding:12px;overflow-wrap:anywhere}
+.booking-email-body p{margin:0 0 12px;color:inherit}
+.booking-email-body p:last-child{margin-bottom:0}
+.booking-email-body a{font-weight:750;text-underline-offset:3px}
 </style></head>
 <body><header><div class="shell mast"><div class="mark" aria-hidden="true">KB</div><div><span>AUSTIN DESIGN STUDIO</span><strong>Appointments</strong></div></div></header>
 <main class="shell"><div id="status" aria-live="polite"></div><div id="app">Loading appointments…</div></main>
@@ -82,7 +87,7 @@ const datePlus=(date,days)=>new Date(Date.parse(date+'T00:00:00Z')+days*86400000
 const chicagoDate=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const weekStart=date=>datePlus(date,-((new Date(date+'T00:00:00Z').getUTCDay()+6)%7));
 let selectedDate=chicagoDate(), calendarView='day';
-let customer,studio,inviteLink='';
+let customer,studio,inviteToken='';
 function tell(message,error=false){status.innerHTML=message?`<div class="notice ${error?'error':''}">${h(message)}</div>`:'';}
 function api(route,query={},data){
   const preview=location.pathname.startsWith('/booking-preview/');
@@ -182,7 +187,44 @@ function manualBookingForm() {
     </form>
   </details>`;
 }
+function bookingEmail(invite) {
+  const firstName=invite.name.trim().split(/\s+/)[0];
+  const deadline=dateLabel(datePlus(invite.issued,20));
+  const link=linkFor(invite.token);
+  return `<p>Hi ${h(firstName)},</p>
+    <p>Congratulations on your new KB home! We’re excited to meet you and help you make it your own. Next up is the fun part: choosing the finishes and details that fit the way you live.</p>
+    <p><strong><a href="${h(link)}" target="_blank" rel="noopener noreferrer">BOOK YOUR DESIGN STUDIO APPOINTMENTS</a></strong></p>
+    <p>Your personal booking link will guide you through <strong>Virtual Discovery</strong>, <strong>Virtual Selection</strong>, and your <strong>In-Person Final</strong> appointment. During Discovery, we’ll introduce you to the Studio process and talk through your style and priorities. You’ll receive your Lookbook so you can explore options and save favorites before Virtual Selection.</p>
+    <p>Please choose times that let you complete all three Studio appointments by <strong>${h(deadline)}</strong>. After you request your Studio appointments, you’ll see links to schedule your separate HomePro consultation.</p>
+    <p>If you have questions or need help finding a time, just reply to this email. We look forward to working with you!</p>
+    <p><strong>Austin Design Studio</strong><br>KB Home</p>`;
+}
+async function copyBookingEmail() {
+  const content=document.querySelector('#booking-email-body');
+  const link=content.querySelector('a').href;
+  const plainText=Array.from(content.querySelectorAll('p'),paragraph=>paragraph.querySelector('a') ?
+    `${paragraph.innerText}\n${link}` : paragraph.innerText).join('\n\n');
+  if (navigator.clipboard?.write && typeof ClipboardItem==='function') {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html':new Blob([content.innerHTML],{type:'text/html'}),
+        'text/plain':new Blob([plainText],{type:'text/plain'})
+      })]);
+      tell('Email copied. Paste it into Outlook.');
+      return;
+    } catch {
+      // Selecting the rich preview still lets staff copy it with the keyboard.
+    }
+  }
+  const selection=window.getSelection();
+  const range=document.createRange();
+  range.selectNodeContents(content);
+  selection.removeAllRanges();
+  selection.addRange(range);
+  tell('Email selected. Press Ctrl+C or Command+C, then paste it into Outlook.');
+}
 function studioView(){
+  const invite=inviteToken ? studio.customers.find(row=>row.token===inviteToken) : null;
   const daily=calendarView==='day';
   const heading=daily?dateLabel(selectedDate):`Week of ${dateLabel(weekStart(selectedDate))}`;
   app.innerHTML=`<div class="lead"><h1>Studio booking calendar</h1><p>Test workspace · Central time</p></div>
@@ -193,7 +235,7 @@ function studioView(){
   ${manualBookingForm()}
   <div class="${daily?'day-calendar':'calendar'}">${(daily?[studio.selectedDay]:studio.calendar).map(day=>calendarDay(day,daily)).join('')}</div></section>
   <div class="studio-booking-workspace"><section class="panel"><h2>Customer booking link</h2><form data-form="invite" class="stack"><label>Customer name<input name="name" required maxlength="120"></label><label>Community<input name="community" required maxlength="180"></label><label>Address<input name="address" required maxlength="180"></label><label>Plan<input name="plan" required maxlength="180"></label><div><button class="primary">Create booking link</button></div></form>
-  ${inviteLink?`<div class="stack"><label>Ready to send<input class="link-field" readonly value="${h(inviteLink)}"></label><div class="row"><button data-copy="${h(inviteLink)}">Copy link</button><a class="button" href="${h(inviteLink)}" target="_blank" rel="noopener">Open customer flow</a></div></div>`:''}</section>
+  ${invite?`<div class="stack"><div class="row"><button type="button" class="primary" data-copy-email>Copy email</button><button type="button" data-copy="${h(linkFor(invite.token))}">Copy link only</button></div><div id="booking-email-body" class="booking-email-body" aria-label="Customer email preview">${bookingEmail(invite)}</div></div>`:''}</section>
   <section class="panel"><h2>Customer requests</h2><p>Book the appointment in C3, then confirm it here. Reassigning Selection or Final moves both appointments together when both are booked.</p>
   <ul class="request-list">${studio.customers.filter(row=>row.token || row.appointments.length).map(row=>`<li><div class="between"><div><strong>${h(row.name)}</strong>${homeDetails(row)?`<p>${homeDetails(row)}</p>`:''}<p>${row.token?`${row.appointments.length} of 3 requested · Due ${dateLabel(datePlus(row.issued,20))}`:'One-off appointment'}</p></div>${row.token?`<button data-copy="${h(linkFor(row.token))}">Copy resume link</button>`:''}</div>
   ${row.appointments.map(appointment=>`<form data-form="reassign" data-id="${h(row.id)}" data-type="${appointment.type}" class="row stack-line"><span>${names[appointment.type]} · ${dateLabel(appointment.date)} · ${timeLabel(appointment.time)}</span><label>Consultant<select name="consultant">${staff.map(name=>`<option ${name===appointment.consultant?'selected':''}>${name}</option>`).join('')}</select></label><button>Reassign</button>${appointment.confirmedAt?'<strong class="confirmed-label">Confirmed</strong>':confirmButton(row.id,appointment.type,row.name)}<button type="button" data-cancel="${h(row.id)}" data-type="${appointment.type}" data-date="${appointment.date}" data-time="${appointment.time}" data-appointment-id="${h(appointment.id)}" data-confirmed="${Boolean(appointment.confirmedAt)}">${appointment.confirmedAt?'Cancel appointment':'Reject request'}</button></form>`).join('')}</li>`).join('')||'<li>No customer links created.</li>'}</ul></section>
@@ -229,7 +271,8 @@ document.addEventListener('click',async event=>{
   if(!button)return;
   const {book,time,copy,shift,calendarView:view,day,dayBlock,slotDate,blockId,confirm,cancel,type,date,appointmentId,confirmed}=button.dataset;
   const today=button.hasAttribute('data-today');
-  if(!book&&!copy&&!shift&&!view&&!day&&!today&&!dayBlock&&!slotDate&&!confirm&&!cancel)return;
+  const copyEmail=button.hasAttribute('data-copy-email');
+  if(!book&&!copy&&!copyEmail&&!shift&&!view&&!day&&!today&&!dayBlock&&!slotDate&&!confirm&&!cancel)return;
   if(cancel && !window.confirm(confirmed==='true' ?
     'Cancel this appointment in the Studio calendar? If it was booked in C3, cancel it there as well.' :
     'Reject this request and release the time?'))return;
@@ -238,6 +281,8 @@ document.addEventListener('click',async event=>{
     if(book){
       customer=await api('booking',{token},{date:book,time:Number(time),type:nextType(customer)});
       customerView();tell('Time requested.');
+    }else if(copyEmail){
+      await copyBookingEmail();
     }else if(copy){
       await navigator.clipboard.writeText(copy);tell('Booking link copied.');
     }else if(shift||view||day||today){
@@ -293,9 +338,9 @@ document.addEventListener('submit',async event=>{
   button.disabled=true;
   try{
     const result=await api('studio',{}, {action,id:form.dataset.id,type:form.dataset.type,...Object.fromEntries(new FormData(form))});
-    if(result.token)inviteLink=linkFor(result.token);
+    if(result.token)inviteToken=result.token;
     if(action==='manual') {selectedDate=form.elements.date.value;calendarView='day';}
-    await load();tell(action==='invite'?'Booking link created.':action==='manual'?'Manual appointment saved.':'Saved.');
+    await load();tell(action==='invite'?'Booking email is ready to copy.':action==='manual'?'Manual appointment saved.':'Saved.');
   }catch(error){
     const inlineError=form.querySelector('[data-manual-error]');
     if(inlineError)inlineError.textContent=error.message;
