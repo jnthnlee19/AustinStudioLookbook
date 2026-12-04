@@ -48,6 +48,10 @@ button.slot:hover{border-color:#72673c}
 .embedded-booking main.shell{width:100%;padding:0}
 .booking-home .day{border:0;padding:0;margin-top:8px}
 .booking-home .request-list{max-height:36rem;overflow:auto}
+
+.studio-booking-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px;align-items:start}
+.calendar-confirm{margin-top:7px;padding:5px 9px;font-size:14px;font-weight:650}
+@media(max-width:760px){.studio-booking-workspace{grid-template-columns:1fr;gap:0}}
 </style></head>
 <body><header><div class="shell mast"><div class="mark" aria-hidden="true">KB</div><div><span>AUSTIN DESIGN STUDIO</span><strong>Appointments</strong></div></div></header>
 <main class="shell"><div id="status" aria-live="polite"></div><div id="app">Loading appointments…</div></main>
@@ -119,6 +123,10 @@ function customerView(){
     </div>
   </section>`;
 }
+function confirmButton(customerId,type,customerName,calendar=false) {
+  return `<button type="button"${calendar?' class="calendar-confirm"':''} data-confirm="${h(customerId)}" data-type="${h(type)}"
+    aria-label="Confirm ${h(names[type])} for ${h(customerName)}">Confirm appointment</button>`;
+}
 function calendarDay(day, daily, readOnly=false) {
   const dayBlock=studio.blocks.find(block=>block.date===day.date && block.consultant==='Studio');
   const staffing=staff.map(name=>{
@@ -142,6 +150,7 @@ function calendarDay(day, daily, readOnly=false) {
         return `<div class="slot ${slot.status}${consultantClass}"><b>${title}</b>
           ${appointmentHome(slot,slot.customerName)}
           <div class="appointment-status">${h(slot.consultant)} · ${slot.status==='confirmed'?'Confirmed':'Requested'}${slot.manual?' · Manual':''}</div>
+          ${!readOnly && slot.status==='requested' && slot.customer ? confirmButton(slot.customer,slot.type,slot.customerName,true) : ''}
         </div>`;
       }).join('')}</div></div>`).join('')}</section>`;
 }
@@ -183,12 +192,12 @@ function studioView(){
   <button data-shift="${daily?-1:-7}">Previous ${calendarView}</button><button data-shift="${daily?1:7}">Next ${calendarView}</button></div></div>
   ${manualBookingForm()}
   <div class="${daily?'day-calendar':'calendar'}">${(daily?[studio.selectedDay]:studio.calendar).map(day=>calendarDay(day,daily)).join('')}</div></section>
-  <div class="columns"><section class="panel"><h2>Customer booking link</h2><form data-form="invite" class="stack"><label>Customer name<input name="name" required maxlength="120"></label><label>Community<input name="community" required maxlength="180"></label><label>Address<input name="address" required maxlength="180"></label><label>Plan<input name="plan" required maxlength="180"></label><div><button class="primary">Create booking link</button></div></form>
+  <div class="studio-booking-workspace"><section class="panel"><h2>Customer booking link</h2><form data-form="invite" class="stack"><label>Customer name<input name="name" required maxlength="120"></label><label>Community<input name="community" required maxlength="180"></label><label>Address<input name="address" required maxlength="180"></label><label>Plan<input name="plan" required maxlength="180"></label><div><button class="primary">Create booking link</button></div></form>
   ${inviteLink?`<div class="stack"><label>Ready to send<input class="link-field" readonly value="${h(inviteLink)}"></label><div class="row"><button data-copy="${h(inviteLink)}">Copy link</button><a class="button" href="${h(inviteLink)}" target="_blank" rel="noopener">Open customer flow</a></div></div>`:''}</section>
-  </div>
   <section class="panel"><h2>Customer requests</h2><p>Book the appointment in C3, then confirm it here. Reassigning Selection or Final moves both appointments together when both are booked.</p>
   <ul class="request-list">${studio.customers.filter(row=>row.token || row.appointments.length).map(row=>`<li><div class="between"><div><strong>${h(row.name)}</strong>${homeDetails(row)?`<p>${homeDetails(row)}</p>`:''}<p>${row.token?`${row.appointments.length} of 3 requested · Due ${dateLabel(datePlus(row.issued,20))}`:'One-off appointment'}</p></div>${row.token?`<button data-copy="${h(linkFor(row.token))}">Copy resume link</button>`:''}</div>
-  ${row.appointments.map(appointment=>`<form data-form="reassign" data-id="${h(row.id)}" data-type="${appointment.type}" class="row stack-line"><span>${names[appointment.type]} · ${dateLabel(appointment.date)} · ${timeLabel(appointment.time)}</span><label>Consultant<select name="consultant">${staff.map(name=>`<option ${name===appointment.consultant?'selected':''}>${name}</option>`).join('')}</select></label><button>Reassign</button>${appointment.confirmedAt?'<strong class="confirmed-label">Confirmed</strong>':`<button type="button" data-confirm="${h(row.id)}" data-type="${appointment.type}">Confirm appointment</button>`}<button type="button" data-cancel="${h(row.id)}" data-type="${appointment.type}" data-date="${appointment.date}" data-time="${appointment.time}" data-appointment-id="${h(appointment.id)}" data-confirmed="${Boolean(appointment.confirmedAt)}">${appointment.confirmedAt?'Cancel appointment':'Reject request'}</button></form>`).join('')}</li>`).join('')||'<li>No customer links created.</li>'}</ul></section>
+  ${row.appointments.map(appointment=>`<form data-form="reassign" data-id="${h(row.id)}" data-type="${appointment.type}" class="row stack-line"><span>${names[appointment.type]} · ${dateLabel(appointment.date)} · ${timeLabel(appointment.time)}</span><label>Consultant<select name="consultant">${staff.map(name=>`<option ${name===appointment.consultant?'selected':''}>${name}</option>`).join('')}</select></label><button>Reassign</button>${appointment.confirmedAt?'<strong class="confirmed-label">Confirmed</strong>':confirmButton(row.id,appointment.type,row.name)}<button type="button" data-cancel="${h(row.id)}" data-type="${appointment.type}" data-date="${appointment.date}" data-time="${appointment.time}" data-appointment-id="${h(appointment.id)}" data-confirmed="${Boolean(appointment.confirmedAt)}">${appointment.confirmedAt?'Cancel appointment':'Reject request'}</button></form>`).join('')}</li>`).join('')||'<li>No customer links created.</li>'}</ul></section>
+  </div>
   <section class="panel"><h2>HomePro booking links</h2><div class="row stack-line">${studio.homePro.map(link=>`<a class="button" href="${h(link.url)}" target="_blank" rel="noopener">${h(link.label)}</a>`).join('')}</div></section>`;
 }
 function homeView(){
