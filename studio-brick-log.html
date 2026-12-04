@@ -60,14 +60,8 @@ body{background:transparent} main.shell{padding-top:18px}
 .address-control {display:flex;align-items:baseline;gap:7px;min-width:0}
 .address-control input {flex:none;margin:0;accent-color:var(--ink)}
 .address-toolbar {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.share-sheet {margin-top:14px;padding:clamp(12px,3vw,24px);background:#fff;border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:6px;overflow-wrap:anywhere}
-.share-brand {font-size:0.875rem;font-weight:800;margin-bottom:4px}
-.share-home {padding:11px 0;border-bottom:1px solid var(--line)}
-.share-home:last-child {padding-bottom:0;border-bottom:0}
-.share-home p {font-size:0.875rem;margin-top:2px}
-.share-materials {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));gap:5px 12px;margin:6px 0 0}
-.share-materials dt {font-size:0.875rem;color:var(--muted)}
-.share-materials dd {margin:0;font-weight:650}
+.share-actions {margin:12px 0;align-items:center}
+.share-image {display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px}
 </style><script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
 </head><body>
 <nav class="shell" aria-label="Brick Log tools"><a id="brickView" href="#brick">Brick Log</a><a id="materialView" href="#materials">Material settings</a></nav>
@@ -164,18 +158,108 @@ function updateCustomerSelection() {
   document.querySelector('[data-action="clear-customer-preview"]').hidden = count === 0;
 }
 
-function customerPreview() {
+function customerImage(homes) {
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  if (!context) throw Error('This browser could not create the preview image.');
+  const width = 720;
+  const padding = 28;
+  const lines = [];
+  let y = 26;
+
+  function addText(value, font, color, lineHeight) {
+    context.font = font;
+    const text = String(value ?? '').trim();
+    let line = '';
+    for (const word of text.split(/\s+/).filter(Boolean)) {
+      const joined = line ? `${line} ${word}` : word;
+      if (context.measureText(joined).width <= width - padding * 2) {
+        line = joined;
+        continue;
+      }
+      if (line) {
+        lines.push({text:line,font,color,y});
+        y += lineHeight;
+      }
+      line = '';
+      for (const character of word) {
+        if (line && context.measureText(line + character).width > width - padding * 2) {
+          lines.push({text:line,font,color,y});
+          y += lineHeight;
+          line = '';
+        }
+        line += character;
+      }
+    }
+    if (line) {
+      lines.push({text:line,font,color,y});
+      y += lineHeight;
+    }
+  }
+
+  addText('KB HOME','bold 15px system-ui','#222720',23);
+  addText('Exterior Selections','bold 31px system-ui','#222720',41);
+  const dividers = [];
+  for (const home of homes) {
+    y += 10;
+    dividers.push(y);
+    y += 13;
+    addText(home.address,'bold 21px system-ui','#222720',30);
+    const location = [home.community, home.plan && `Plan ${home.plan}`, home.elevation && `Elevation ${home.elevation}`]
+      .filter(Boolean).join(' · ');
+    addText(location,'16px system-ui','#535850',24);
+    const materials = [...materialTypes,'Stone']
+      .filter(type => String(home[type] ?? '').trim())
+      .map(type => `${type}: ${String(home[type]).trim()}`);
+    addText(materials.join('  •  '),'bold 16px system-ui','#222720',24);
+  }
+
+  const height = y + 20;
+  const scale = Math.min(2, 16384 / height);
+  canvas.width = Math.ceil(width * scale);
+  canvas.height = Math.ceil(height * scale);
+  context.scale(scale,scale);
+  context.fillStyle = '#fff';
+  context.fillRect(0,0,width,height);
+  context.fillStyle = '#ffc527';
+  context.fillRect(0,0,width,6);
+  context.fillStyle = '#deddd7';
+  for (const divider of dividers) context.fillRect(padding,divider,width - padding * 2,1);
+  context.textBaseline = 'top';
+  for (const line of lines) {
+    context.font = line.font;
+    context.fillStyle = line.color;
+    context.fillText(line.text,padding,line.y);
+  }
+  return new Promise((resolve,reject) => canvas.toBlob(
+    blob => blob ? resolve(blob) : reject(Error('The preview image could not be created.')),
+    'image/png'
+  ));
+}
+
+async function customerPreview() {
   const homes = state.homes.filter(home => !home.hidden && selectedAddresses.has(home.id));
   if (!homes.length) return;
-  const rows = homes.map(home => {
-    const location = [home.community, home.plan && `Plan ${home.plan}`, home.elevation && `Elevation ${home.elevation}`]
-      .filter(Boolean).map(escapeHTML).join(' · ');
-    const materials = [...materialTypes, 'Stone']
-      .filter(type => String(home[type] ?? '').trim())
-      .map(type => `<div><dt>${type}</dt><dd>${escapeHTML(home[type])}</dd></div>`).join('');
-    return `<article class="share-home"><h3>${escapeHTML(home.address)}</h3>${location ? `<p>${location}</p>` : ''}${materials ? `<dl class="share-materials">${materials}</dl>` : ''}</article>`;
-  }).join('');
-  openDialog('Customer preview', `<section class="share-sheet"><div class="share-brand">KB HOME</div><h2>Exterior Selections</h2>${rows}</section>`);
+  openDialog('Customer preview', '<p role="status">Preparing image…</p>');
+  const pending = dialogContent.querySelector('[role="status"]');
+  try {
+    const png = await customerImage(homes);
+    if (!dialog.open || !pending.isConnected) return;
+    const url = URL.createObjectURL(png);
+    openDialog('Customer preview', `<div class="actions share-actions"><button type="button" class="primary" id="copy-customer-image">Copy image</button><span id="image-copy-status" role="status"></span></div><img class="share-image" src="${url}" alt="Exterior selections for ${homes.length} selected homes.">`);
+    dialog.addEventListener('close', () => URL.revokeObjectURL(url), {once:true});
+    const copyStatus = dialogContent.querySelector('#image-copy-status');
+    dialogContent.querySelector('#copy-customer-image').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+        copyStatus.textContent = 'Image copied.';
+      } catch {
+        copyStatus.textContent = 'Right-click the preview and choose Copy image.';
+      }
+    });
+  } catch (error) {
+    pending.textContent = error.message;
+  }
 }
 
 function catalog() {
