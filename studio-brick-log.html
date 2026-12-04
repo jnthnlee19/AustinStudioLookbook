@@ -173,7 +173,7 @@ const homeKey = row => [row.community,row.address].map(key).join('\u0000');
 
 function importAddresses() {
   pendingImport = null;
-  openDialog('Import addresses',`<p>Upload an Excel or CSV file, or paste cells with the Community, Address, Plan, and Elevation headings.</p>
+  openDialog('Import addresses',`<p>Upload an Excel or CSV file, or paste cells. Headings are optional. Without headings, use Community, Address, Plan, Elevation in that order.</p>
     <form id="import-form" class="stack">
     <label>Spreadsheet<input name="file" type="file" accept=".xlsx,.xls,.csv,.tsv"></label>
     <label>Paste from Excel<textarea name="paste" placeholder="Community | Address | Plan | Elevation"></textarea></label>
@@ -198,18 +198,29 @@ async function reviewAddresses(form) {
   const matrix = XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',blankrows:true,raw:true});
   const first = matrix.findIndex(row => row.some(cell => String(cell).trim()));
   if (first < 0) throw Error('No data rows found.');
-  const header = matrix[first].map(key).map(name => name === 'elecation' ? 'elevation' : name);
-  const missing = columns.filter(name => !header.includes(key(name)));
-  if (missing.length) throw Error('Missing columns: ' + missing.join(', '));
+  const expected = columns.map(key);
+  const firstRow = matrix[first].map(key).map(name => name === 'elecation' ? 'elevation' : name);
+  const labels = firstRow.filter(Boolean);
+  const recognized = new Set(labels.filter(label => expected.includes(label)));
+  const hasHeadings = recognized.size >= 2 || (labels.length > 0 && recognized.size === labels.length);
+  const header = hasHeadings ? firstRow : expected;
+  const dataStart = first + Number(hasHeadings);
+  if (hasHeadings) {
+    const missing = columns.filter(name => !header.includes(key(name)));
+    if (missing.length) throw Error('Missing columns: ' + missing.join(', '));
+  }
   const original = new Map(state.homes.map(row => [homeKey(row),row]));
   const next = new Map(original);
   const seen = new Set();
   let added = 0;
   let updated = 0;
-  for (const [offset,cells] of matrix.slice(first + 1).entries()) {
+  for (const [offset,cells] of matrix.slice(dataStart).entries()) {
     if (cells.every(cell => !String(cell).trim())) continue;
     const row = Object.fromEntries(columns.map(key).map(name => [name,String(cells[header.indexOf(name)] ?? '').trim()]));
-    const line = first + offset + 2;
+    const line = dataStart + offset + 1;
+    if (!hasHeadings && cells.slice(expected.length).some(cell => String(cell).trim())) {
+      throw Error(`Row ${line}: Use four columns in this order: Community, Address, Plan, Elevation.`);
+    }
     if (Object.values(row).some(value => !value)) throw Error(`Row ${line}: Community, Address, Plan, and Elevation are required.`);
     const identity = homeKey(row);
     if (seen.has(identity)) throw Error(`Row ${line}: Duplicate address and community in this import.`);
