@@ -1289,6 +1289,7 @@
     .hub-overview-card > div { margin-top: 12px; font-size: .9rem; }
     .hub-overview-list { list-style: none; margin: 0; padding: 0; }
     .hub-overview-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+    #homeBrickLogSummary a { flex-shrink: 0; color: var(--navy); }
     .hub-overview-list small { color: var(--muted); text-align: right; }
   </style>
 </head>
@@ -3273,12 +3274,17 @@
 
       let previousPanel;
       function showHubSection() {
-        const hash = window.location.hash;
+        const [hash,query] = window.location.hash.split("?",2);
         const active = tabs.find(tab => tab.hash === hash) || tabs[0];
         const panelId = active.hash.slice(1);
-        const frame = document.getElementById(panelId === "hub-brick" ? "hubBrickLogFrame" : "hubScorecardFrame");
-        if (previousPanel && previousPanel !== panelId && (panelId === "hub-brick" || panelId === "hub-scorecard")) {
-          frame.contentWindow.location.reload();
+        if (panelId === "hub-brick") {
+          const addressId = new URLSearchParams(query).get("edit");
+          const frame = document.getElementById("hubBrickLogFrame");
+          const path = addressId ? "/studio-brick-log.html?" + new URLSearchParams({edit:addressId}) : "/studio-brick-log.html";
+          if (frame.getAttribute("src") !== path) frame.src = path;
+          else if (previousPanel && previousPanel !== panelId) frame.contentWindow.location.reload();
+        } else if (panelId === "hub-scorecard" && previousPanel && previousPanel !== panelId) {
+          document.getElementById("hubScorecardFrame").contentWindow.location.reload();
         }
         previousPanel = panelId;
 
@@ -3324,13 +3330,15 @@
         }
         const list = document.createElement("ul");
         list.className = "hub-overview-list";
-        for (const {address,community} of addresses) {
+        for (const {id,address} of addresses) {
           const row = document.createElement("li");
           const label = document.createElement("span");
           label.textContent = address;
-          const meta = document.createElement("small");
-          meta.textContent = community;
-          row.append(label,meta);
+          const link = document.createElement("a");
+          link.href = id ? "#hub-brick?" + new URLSearchParams({edit:id}) : "#hub-brick";
+          link.textContent = "Add selections";
+          link.setAttribute("aria-label", "Add selections for " + address);
+          row.append(label,link);
           list.append(row);
         }
         content.replaceChildren(list);
