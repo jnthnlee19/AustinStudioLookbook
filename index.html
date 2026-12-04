@@ -1282,12 +1282,18 @@
     .hub-home { grid-column: 1 / -1; }
     .hub-home h2 { margin: 0 0 16px; color: #222720; font-size: 1.5rem; }
     .hub-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; }
-    .hub-home-booking-layout { display: grid; grid-template-columns: minmax(0, 760px) minmax(0, 1fr); gap: 14px; align-items: start; margin-bottom: 14px; }
+    .hub-home-booking-layout { display: grid; grid-template-columns: minmax(0, 760px) minmax(0, 1fr); gap: 14px; align-items: stretch; margin-bottom: 14px; }
     @media (min-width: 801px) and (max-width: 1220px) {
       .hub-home-booking-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
     }
     @media (max-width: 800px) {
       .hub-home-booking-layout { grid-template-columns: minmax(0, 1fr); }
+    }
+    .hub-home-right { display: grid; grid-template-rows: auto 1fr; gap: 14px; min-width: 0; }
+    .hub-home-bottom { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+    @media (max-width: 800px) {
+      .hub-home-right { grid-template-rows: auto auto; }
+      .hub-home-bottom { grid-template-columns: minmax(0, 1fr); }
     }
     #hubBookingOverview { max-width: 760px; }
     .hub-overview-card { padding: 18px 20px; }
@@ -1356,18 +1362,20 @@
               <h3><a href="#hub-booking">Booking calendar</a></h3>
               <iframe id="hubBookingOverview" title="Today’s calendar and unconfirmed requests" style="display:block;width:100%;height:260px;border:0"></iframe>
             </article>
-            <article class="hub-column hub-overview-card">
-              <h3><a href="#hub-lookbook">Recent Lookbooks</a></h3>
-              <p>Active Lookbooks updated in the past 3 days.</p>
-              <div id="recentLookbooks">Loading recent Lookbooks…</div>
-            </article>
+            <div class="hub-home-right">
+              <article class="hub-column hub-overview-card">
+                <h3><a href="#hub-lookbook">Recent Lookbooks</a></h3>
+                <p>Active Lookbooks updated in the past 3 days.</p>
+                <div id="recentLookbooks">Loading recent Lookbooks…</div>
+              </article>
+              <article class="hub-column hub-overview-card">
+                <h3><a href="#hub-previews">Untracked Preview sign-ins</a></h3>
+                <p>Newest sign-ins awaiting tracking.</p>
+                <div id="untrackedPreviews">Loading Preview sign-ins…</div>
+              </article>
+            </div>
           </div>
-          <div class="hub-overview">
-            <article class="hub-column hub-overview-card">
-              <h3><a href="#hub-previews">Untracked Preview sign-ins</a></h3>
-              <p>Newest sign-ins awaiting tracking.</p>
-              <div id="untrackedPreviews">Loading Preview sign-ins…</div>
-            </article>
+          <div class="hub-overview hub-home-bottom">
             <article class="hub-column hub-overview-card">
               <h3><a href="#hub-brick">Addresses missing brick</a></h3>
               <p>Find addresses awaiting a brick selection.</p><div id="homeBrickLogSummary"></div>
