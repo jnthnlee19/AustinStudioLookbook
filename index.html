@@ -1277,6 +1277,8 @@
     .hub-tabbed [data-hub-panel][hidden],
     .hub-tabbed .right-dashboard-column[hidden] { display: none; }
     .hub-misc-links { display: grid; gap: 10px; }
+    .hub-scorecard-frame { display: block; width: 100%; min-height: max(700px, 82vh); border: 0; }
+    #homeScorecardSnapshot { overflow: auto; }
     .hub-home { grid-column: 1 / -1; }
     .hub-home h2 { margin: 0 0 16px; color: #222720; font-size: 1.5rem; }
     .hub-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; }
@@ -1318,7 +1320,7 @@
         <a href="#hub-previews" data-hub-tab>Previews</a>
         <a href="#hub-plot-maps" data-hub-tab>Plot Map</a>
         <a href="https://austin-studio-hub-tools.c4xcmq4x67.chatgpt.site/#brick" target="_blank" rel="noopener">Brick Log</a>
-        <a href="https://austin-studio-hub-tools.c4xcmq4x67.chatgpt.site/#scorecard" target="_blank" rel="noopener">Scorecard</a>
+        <a href="#hub-scorecard" data-hub-tab>Scorecard</a>
         <a href="#hub-misc" data-hub-tab>Misc</a>
       </nav>
 
@@ -1328,6 +1330,9 @@
            THREE-COLUMN STUDIO HUB
            ========================= -->
       <div class="studio-grid">
+        <section id="hub-scorecard" data-hub-panel hidden>
+          <iframe id="hubScorecardFrame" class="hub-scorecard-frame" title="Survey Scorecard" src="/studio-scorecard.html"></iframe>
+        </section>
         <section class="hub-home" id="hub-home" data-hub-panel>
           <h2>Studio overview</h2>
           <div class="hub-overview">
@@ -1346,8 +1351,8 @@
               <p>Find addresses awaiting a brick selection.</p>
             </article>
             <article class="hub-column hub-overview-card">
-              <h3><a href="https://austin-studio-hub-tools.c4xcmq4x67.chatgpt.site/#scorecard" target="_blank" rel="noopener">Current-quarter Scorecard</a></h3>
-              <p>View current-quarter consultant scores and Studio Totals.</p>
+              <h3><a href="#hub-scorecard">Current-quarter Scorecard</a></h3>
+              <p>View current-quarter consultant scores and Studio Totals.</p><div id="homeScorecardSnapshot"></div>
             </article>
           </div>
         </section>
@@ -3278,6 +3283,27 @@
         }
       }
 
+      window.addEventListener("message",event => {
+        const frame = document.getElementById("hubScorecardFrame");
+        if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.type !== "studio-scorecard-summary") return;
+        const {periods,consultants,total} = event.data;
+        const table = document.createElement("table");
+        const head = table.createTHead().insertRow();
+        ["Consultant","Design","Move-in","Response Rate"].forEach((name,index) => {
+          const cell = document.createElement("th");
+          cell.scope = "col";
+          cell.textContent = index ? `${name} · ${periods[index - 1]}` : name;
+          head.append(cell);
+        });
+        const body = table.createTBody();
+        for (const row of consultants) {
+          const entry = body.insertRow();
+          row.forEach(value => { entry.insertCell().textContent = value; });
+        }
+        const foot = table.createTFoot().insertRow();
+        ["Studio Total",...total].forEach(value => { foot.insertCell().textContent = value; });
+        document.getElementById("homeScorecardSnapshot").replaceChildren(table);
+      });
       window.addEventListener("hashchange", showHubSection);
       showHubSection();
     })();
