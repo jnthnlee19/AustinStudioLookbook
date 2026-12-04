@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio Scorecard</title>
+<style>:root{color-scheme:light;--ink:#222720;--muted:#535850;--line:#deddd7;--paper:#fff;--ground:#f6f5f1;--accent:#222720;--brand:#ffc527;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--ground)}
+*{box-sizing:border-box}body{margin:0}.shell{width:min(1160px,calc(100% - 40px));margin:auto}header{background:var(--ink);color:#fff;border-bottom:4px solid var(--brand)}.mast,.brand,.heading,.filters,.actions,.dialog-head{display:flex;align-items:center;gap:14px}.mast,.heading,.dialog-head{justify-content:space-between}.mast{min-height:84px}.brand strong,.brand span{display:block}.brand strong{font-size:21px}.brand div span{font-size:12px;letter-spacing:.12em;color:#f5e5af}.brand .mark{display:block;width:48px;height:48px;flex:none}.mast a{color:#fff;text-decoration:none;font-size:14px}nav{display:flex;gap:26px;border-bottom:1px solid var(--line)}nav a{padding:16px 1px 13px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent}nav a[aria-current]{color:var(--accent);font-weight:700;border-color:var(--brand)}main{padding:32px 0 60px}h1,h2,h3,p{margin:0}h1{font:750 clamp(32px,5vw,49px)/1.08 system-ui,sans-serif;letter-spacing:-.04em}h2{font:700 25px/1.2 system-ui,sans-serif;letter-spacing:-.025em}h3{font-size:17px}p{color:var(--muted);margin-top:8px}.heading{margin-bottom:25px}.filters,.actions{flex-wrap:wrap}.filters{margin-bottom:18px;align-items:end}.panel,.metric{background:var(--paper);border:1px solid var(--line);border-radius:12px}.panel{padding:20px;margin-bottom:17px}.metric{padding:16px 19px}.metric span{display:block;color:var(--muted);font-size:14px}.metric strong{display:block;font-size:29px;font-variant-numeric:tabular-nums}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:17px}button,input,select,textarea{font:inherit}button,.button{border:1px solid var(--line);color:var(--ink);background:white;border-radius:7px;padding:8px 13px;cursor:pointer;text-decoration:none}.primary{background:var(--brand);color:var(--ink);border-color:var(--brand);font-weight:700}.primary:hover{background:#f2b914}.primary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}button:disabled{opacity:.5;cursor:default}label{display:grid;gap:5px;font-size:14px;font-weight:650}input,select,textarea{min-width:0;border:1px solid #a8a79f;border-radius:7px;padding:8px 10px;background:white;color:var(--ink)}textarea{width:100%;min-height:130px}input[type=checkbox]{min-width:auto}table{width:100%;border-collapse:collapse;margin-top:13px;text-align:left;font-variant-numeric:tabular-nums}td,th{padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-size:14px;background:#f5f4f0}tr:last-child td{border-bottom:0}tfoot td{font-weight:750;background:#fff1c2}.table-scroll{overflow:auto}.link{padding:0;border:0;background:none;color:var(--accent);text-decoration:underline;text-underline-offset:3px}.empty{padding:18px 0;text-align:center;color:var(--muted)}dialog{width:min(740px,calc(100% - 26px));max-height:90vh;border:1px solid var(--line);border-radius:14px;padding:22px;color:var(--ink)}dialog::backdrop{background:#222720a0}.stack{display:grid;gap:12px;margin-top:14px}.error{color:#993f25}.notice{padding:9px 12px;border-radius:7px;background:#fff1c2;margin-bottom:15px}.periods{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.row{display:flex;gap:9px;align-items:end;flex-wrap:wrap}.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:white;padding:10px}.capture #report{margin-top:14px}.capture header,.capture nav,.capture .interactive{display:none}.capture main{padding-top:20px}.capture .capture-close{display:inline-block}.capture-close{display:none}.subtle{font-size:14px}.pill{font-size:13px;padding:4px 8px;background:#f2efe3;border-radius:5px}
+@media(max-width:740px){.heading{align-items:start;flex-direction:column}.metrics{grid-template-columns:1fr 1fr}.periods{grid-template-columns:1fr}.shell{width:calc(100% - 24px)}.panel{padding:12px}.mast{min-height:67px}}
+@media print{header,nav,.interactive,.capture-close,#status,dialog{display:none!important}body{background:white}.shell{width:100%}main{padding:0}.panel,.metric{break-inside:avoid}}
+
+.report-brand{display:none;align-items:center;gap:12px;margin-bottom:18px;padding-bottom:12px;border-bottom:3px solid var(--brand);font-weight:700}.report-brand img{display:block;flex:none}.capture .report-brand{display:flex}
+@media print{.report-brand{display:flex}}
+
+.quarter-dates{margin:8px 0 0;padding:0;list-style:none;color:var(--muted);font-size:14px}
+
+.survey-views{margin-bottom:16px}
+
+.snapshot-quarter{padding:14px 16px;margin-bottom:12px}
+.snapshot-quarter table{margin-top:8px;table-layout:fixed;min-width:470px}
+.snapshot-quarter th,.snapshot-quarter td{padding:6px 8px;text-align:right}
+.snapshot-quarter th:first-child,.snapshot-quarter td:first-child{width:28%;text-align:left;white-space:normal}
+.snapshot-quarter th{white-space:normal;background:#f4f4f2;color:var(--ink);vertical-align:top}
+.snapshot-quarter th small{display:block;margin-top:2px;font-size:12px;font-weight:400;color:var(--muted)}
+.snapshot-quarter tfoot td{background:#efefec}
+.snapshot-quarter .link{font:inherit}
+.capture .snapshot-quarter .link{color:inherit;text-decoration:none}
+
+tr.survey-awaiting td{background:#fff5d6}
+tr.survey-awaiting td:first-child{box-shadow:inset 3px 0 #c98a14}
+
+.bonus-goals{padding:12px 16px}
+.bonus-goals p{font-size:14px}
+.bonus-goals p strong{color:var(--ink);margin-right:8px}
+.goal-metric{display:inline-flex;align-items:baseline;gap:5px;font-weight:750}
+.goal-metric .link{color:inherit;font-weight:inherit}
+.goal-metric small{font-size:11px}
+.goal-max{color:#166534}
+.goal-target{color:#9a4308}
+.goal-min{color:#735800}
+.goal-below-min{color:#a12620}
+.goal-info{padding:0;width:18px;height:18px;border-radius:50%;margin-left:4px;font-size:11px;font-weight:700;vertical-align:middle}
+.snapshot-quarter td:not(:first-child){white-space:normal}
+
+body{background:transparent} main.shell{padding-top:18px}</style>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
+</head>
+<body>
+<nav class="shell" aria-label="Scorecard tools"><a href="#scorecard">Scorecard</a><a href="#admin">Quarter settings</a></nav>
+<main class="shell" id="main"><div id="status" role="status"></div><div id="view"></div></main>
+<dialog id="dialog"><div id="dialog-content"></div></dialog>
+<script>const view = document.querySelector('#view');
+const status = document.querySelector('#status');
+const dialog = document.querySelector('#dialog');
+const dialogContent = document.querySelector('#dialog-content');
+const types = ['Design Experience', 'Move-in'];
+const responseRate = 'Response Rate';
+const calendarStarts = {
+  'Design Experience': 10,
+  'Move-in': 8,
+  [responseRate]: 11
+};
+const calendars = Object.keys(calendarStarts);
+const materialTypes = ['Brick', 'Trim', 'Siding'];
+const filters = { year: String(new Date().getFullYear()), report: 'current', reportYear: '', quarter: '1', from: '', to: '', survey: 'Snapshot', workType: '', workQuarter: '', workConsultant: '', brick: '', community: '', plan: '', elevation: '', hidden: false };
+let state, revision, capture = false;
+const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+const key = value => String(value ?? '').trim().toLowerCase();
+const option = (value, label, current) => `<option value="${escapeHTML(value)}" ${String(value) === String(current) ? 'selected' : ''}>${escapeHTML(label)}</option>`;
+const select = (id, label, values, current) => `<label>${label}<select id="${id}">${values.map(entry => Array.isArray(entry) ? option(...entry, current) : option(entry, entry, current)).join('')}</select></label>`;
+const unique = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
+const pretty = value => value == null ? '—' : `${String(Math.floor(value / 100)).padStart(2, '0')}.${String(value % 100).padStart(2, '0')}%`;
+const avg = rows => {
+  const scores = rows.filter(row => row.score != null).map(row => row.score);
+  return scores.length ? pretty(Math.floor(scores.reduce((sum, score) => sum + score, 0) / (scores.length * 10000))) : '—';
+};
+const action = (label, name, css = '', id = '') => `<button type="button" class="${css}" data-action="${name}" data-id="${escapeHTML(id)}">${label}</button>`;
+
+function tell(message, error = false) {
+  status.innerHTML = message ? `<div class="notice ${error ? 'error' : ''}">${escapeHTML(message)}</div>` : '';
+}
+
+async function loadState() {
+  const response = await fetch('/.netlify/functions/studio-hub-state');
+  if (!response.ok) throw Error(await response.text());
+  ({ state, revision } = await response.json());
+}
+
+async function save(next) {
+  const response = await fetch('/.netlify/functions/studio-hub-state', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ revision, state: next })
+  });
+  if (!response.ok) throw Error(await response.text());
+  ({ revision } = await response.json());
+  state = next;
+  sendScorecardSummary();
+}
+
+function openDialog(title, html) {
+  dialogContent.innerHTML = `<div class="dialog-head"><h2>${escapeHTML(title)}</h2>${action('Close','close')}</div>${html}`;
+  if (!dialog.open) dialog.showModal();
+}
+
+function heading(title, description, buttons = '') {
+  return `<div class="heading"><div><h1>${title}</h1><p>${description}</p></div><div class="actions interactive">${buttons}</div></div>`;
+}
+
+function table(headers, rows, footer = '', showEmpty = true) {
+  return `<div class="table-scroll"><table><thead><tr>${headers.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : showEmpty ? `<tr><td class="empty" colspan="${headers.length}">No records to show.</td></tr>` : ''}</tbody>${footer ? `<tfoot>${footer}</tfoot>` : ''}</table></div>`;
+}
+const tr = (cells, rowClass = '') => `<tr${rowClass ? ` class="${rowClass}"` : ''}>${cells.map(cell => `<td>${cell}</td>`).join('')}</tr>`;
+
+function defaultQuarter(year, calendar, index) {
+  const startMonth = calendarStarts[calendar] + 3 * index;
+  const start = new Date(Date.UTC(Number(year) - 1, startMonth, 1));
+  const end = new Date(Date.UTC(Number(year) - 1, startMonth + 3, 0));
+  return { start: start.toISOString().slice(0,10), end: end.toISOString().slice(0,10) };
+}
+
+function responseReportingDate(appointmentDate) {
+  const [year, month, day] = appointmentDate.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(day, lastDay))).toISOString().slice(0,10);
+}
+
+function reportingPeriod(row, calendar = row.type) {
+  for (const [year, config] of Object.entries(state.quarters)) {
+    const index = config[calendar]?.findIndex(period => period.start && row.date >= period.start && row.date <= period.end);
+    if (index >= 0) return { year, quarter: index + 1 };
+  }
+  const month = Number(row.date.slice(5,7)) - 1;
+  const start = calendarStarts[calendar];
+  const year = String(Number(row.date.slice(0,4)) + Number(month >= start));
+  const index = Math.floor(((month - start + 12) % 12) / 3);
+  return { year, quarter: state.quarters[year]?.[calendar]?.[index]?.start ? null : index + 1 };
+}
+
+function studioToday() {
+  return new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Chicago', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date());
+}
+
+function selectedReportingYear() {
+  return filters.reportYear || reportingPeriod({date:studioToday()}, types[0]).year;
+}
+
+function measures(rows, calendar, withGoals = false) {
+  if (calendar === responseRate) {
+    const eligible = rows.filter(row => row.eligible);
+    const taken = eligible.filter(row => row.score != null).length;
+    return [withGoals ? bonusMetric(rows,calendar) : eligible.length ? pretty(Math.floor(taken * 10000 / eligible.length)) : '—', taken, eligible.length];
+  }
+  const completed = rows.filter(row => row.score != null).length;
+  return [completed, rows.length - completed, withGoals ? bonusMetric(rows,calendar) : avg(rows)];
+}
+
+const bonusGoals = {
+  'Design Experience': [9500, 9650, 9700],
+  'Move-in': [9500, 9600, 9700],
+  [responseRate]: [4000, 4500, 5000]
+};
+
+function bonusProgress(rows, calendar) {
+  const response = calendar === responseRate;
+  const pool = response ? rows.filter(row => row.eligible) : rows;
+  const scored = pool.filter(row => row.score != null);
+  const count = response ? pool.length : scored.length;
+  if (!count) return null;
+  const unit = response ? 10000 : 100000000;
+  const sum = response ? scored.length * unit : scored.reduce((total,row) => total + row.score, 0);
+  const [min,target,max] = bonusGoals[calendar];
+  const value = Math.floor(sum / (count * (unit / 10000)));
+  if (value >= max) return {tier:'Max', value, message:'Max reached for this period.'};
+  const tier = value >= target ? 'Target' : value >= min ? 'Min' : 'Below Min';
+  const maxUnits = max * (unit / 10000);
+  const needed = Math.ceil((maxUnits * count - sum) / (response ? unit : unit - maxUnits));
+  const message = response
+    ? `${needed} more ${needed === 1 ? 'response' : 'responses'} to Max, with ${count} eligible appointments.`
+    : `${needed} more 100% ${needed === 1 ? 'score' : 'scores'} to Max, assuming each new score is 100%.`;
+  return {tier, value, message};
+}
+
+function bonusMetric(rows, calendar, name) {
+  const progress = bonusProgress(rows,calendar);
+  if (!progress) return '—';
+  const {tier,value,message} = progress;
+  const css = tier.toLowerCase().replace(' ','-');
+  const score = name == null ? pretty(value) : action(pretty(value),'snapshot-consultant','link',name + '\n' + calendar);
+  return `<span class="goal-metric goal-${css}">${score}<small>${tier}</small></span>
+    <button type="button" class="goal-info interactive" title="${escapeHTML(message)}" aria-label="${escapeHTML(message)}" data-action="goal-info" data-id="${escapeHTML(message)}">i</button>`;
+}
+
+function bonusLegend() {
+  const goals = calendars.map(calendar => `<p><strong>${calendar}</strong> ${bonusGoals[calendar].map((value,index) =>
+    `<span class="goal-${['min','target','max'][index]}">${['Min','Target','Max'][index]} ${pretty(value)}</span>`).join(' · ')}</p>`).join('');
+  return `<section class="panel bonus-goals"><h3>Bonus goals</h3>${goals}</section>`;
+}
+
+function snapshotTables(data, year, validDates, format) {
+  const current = filters.report === 'current';
+  const annual = data.map(({all}) => all.filter(row => row.year === year));
+  const custom = filters.report === 'custom';
+  const customRows = custom && validDates
+    ? annual.map(rows => rows.filter(row => row.reportDate >= filters.from && row.reportDate <= filters.to)) : [];
+  const names = unique([...annual, ...customRows].flat().map(row => row.consultant));
+  function block(label, groups, captions = []) {
+    const headers = ['Consultant', ...data.map(({calendar}, index) =>
+      `${calendar}${captions[index] ? `<small>${captions[index]}</small>` : ''}`)];
+    const byConsultant = groups.map(rows => {
+      const map = new Map();
+      for (const row of rows) {
+        if (!map.has(row.consultant)) map.set(row.consultant, []);
+        map.get(row.consultant).push(row);
+      }
+      return map;
+    });
+    const rows = names.map(name => tr([escapeHTML(name), ...data.map(({calendar}, index) => {
+      const entries = byConsultant[index].get(name);
+      if (!entries?.length) return '—';
+      return bonusMetric(entries,calendar,name);
+    })]));
+    const footer = tr(['Studio Total', ...data.map(({calendar}, index) => bonusMetric(groups[index],calendar))]);
+    return `<section class="panel snapshot-quarter"><h3>${label}</h3>${table(headers, rows, footer)}</section>`;
+  }
+  function quarterBlock(number) {
+    const periods = data.map(({active}) => current ? {year,quarter:active.year === year ? active.quarter : null} : {year,quarter:number});
+    const captions = data.map(({calendar}, index) => {
+      const period = periods[index];
+      if (!period.quarter) return 'No active quarter';
+      const q = period.quarter - 1;
+      const override = state.quarters[period.year]?.[calendar]?.[q];
+      const {start,end} = override?.start ? override : defaultQuarter(period.year,calendar,q);
+      return `Q${period.quarter} FY${period.year} · ${format(start)} – ${format(end)}`;
+    });
+    const groups = annual.map((rows,index) => rows.filter(row =>
+      periods[index].quarter != null && row.quarter === periods[index].quarter));
+    return block(current ? 'Current quarter' : `Q${number}`, groups, captions);
+  }
+  let sections = '';
+  if (filters.report === 'all-quarters') sections = [1,2,3,4].map(quarterBlock).join('');
+  else if (current || filters.report === 'quarter') sections = quarterBlock(Number(filters.quarter));
+  else if (custom && validDates) sections = block('Selected dates',customRows);
+  const yearlyCaptions = data.map(() => `FY${year}`);
+  return sections + block('Yearly',annual,yearlyCaptions);
+}
+
+function needsScore(year) {
+  const pending = state.surveys.filter(row => row.score == null)
+    .map(row => ({...row,...reportingPeriod(row)}))
+    .filter(row => row.year === year);
+  const names = unique(pending.map(row => row.consultant));
+  const rows = pending.filter(row =>
+    (!filters.workType || row.type === filters.workType) &&
+    (!filters.workQuarter || (row.quarter == null ? 'unassigned' : String(row.quarter)) === filters.workQuarter) &&
+    (!filters.workConsultant || row.consultant === filters.workConsultant))
+    .sort((a,b) => b.date.localeCompare(a.date) || a.consultant.localeCompare(b.consultant));
+  return `<div class="filters">
+    ${select('workType','Survey type',[['','All survey types'],...types],filters.workType)}
+    ${select('workQuarter','Quarter',[['','All quarters'],...[1,2,3,4].map(q => [q,`Q${q}`]),['unassigned','Unassigned']],filters.workQuarter)}
+    ${select('workConsultant','Consultant',[['','All consultants'],...unique([...names,filters.workConsultant])],filters.workConsultant)}
+  </div><section class="panel"><h2>Needs Score · FY${year}</h2><p>${rows.length} ${rows.length === 1 ? 'address' : 'addresses'} awaiting a score</p>
+  ${table(['Date','Address','Consultant','Survey','Quarter',''],rows.map(row => tr([
+    row.date,escapeHTML(row.address),escapeHTML(row.consultant),row.type,
+    row.quarter == null ? 'Unassigned' : `Q${row.quarter}`,action('Add Score','survey-score','link',row.id)
+  ])))}</section>`;
+}
+
+function scorecard() {
+  const snapshot = filters.survey === 'Snapshot';
+  const today = studioToday();
+  const data = calendars.map(calendar => {
+    const type = calendar === responseRate ? types[0] : calendar;
+    const all = state.surveys.filter(row => row.type === type)
+      .map(row => {
+        const reportDate = calendar === responseRate ? responseReportingDate(row.date) : row.date;
+        return {...row, reportDate, ...reportingPeriod({date:reportDate}, calendar)};
+      });
+    return {calendar, all, active:reportingPeriod({date:today},calendar)};
+  });
+  const selected = snapshot ? data : data.filter(item => item.calendar === filters.survey);
+  const year = selectedReportingYear();
+  const years = unique(['2026','2027',year,...data.map(item => item.active.year),...Object.keys(state.quarters),
+    ...data.flatMap(item => item.all.map(row => row.year))]);
+  const custom = filters.report === 'custom';
+  const validDates = filters.from && filters.to && filters.from <= filters.to;
+  const format = date => new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(date));
+  const title = {
+    current:`FY${year} · Current quarter`, quarter:`Q${filters.quarter} FY${year}`,
+    yearly:`FY${year}`, 'all-quarters':`FY${year} · All quarters`, custom:validDates ? `FY${year} · ${format(filters.from)} – ${format(filters.to)}` : `FY${year} · Custom date range`
+  }[filters.report];
+  const yearTabs = years.map(value => `<button type="button" class="${value === year ? 'primary' : ''}" aria-pressed="${value === year}" data-action="report-year" data-id="${escapeHTML(value)}">${escapeHTML(value)}</button>`).join('');
+  const periodFilters = select('report','Reporting period',[['current','Current quarter'],['quarter','Select a quarter'],...(snapshot ? [['all-quarters','All quarters']] : []),['yearly','Full year'],['custom','Custom dates']],filters.report)
+    + (filters.report === 'quarter' ? select('quarter','Quarter',[[1,'Q1'],[2,'Q2'],[3,'Q3'],[4,'Q4']],filters.quarter) : '')
+    + (custom ? `<label>From<input id="from" type="date" value="${escapeHTML(filters.from)}"></label><label>Through<input id="to" type="date" value="${escapeHTML(filters.to)}"></label>` : '');
+  const sections = snapshot ? snapshotTables(data,year,validDates,format) : selected.map(({calendar, all, active}) => {
+    const fiscalYear = year;
+    const annual = all.filter(row => row.year === fiscalYear);
+    const quarter = filters.report === 'current' ? (active.year === year ? active.quarter : null) : Number(filters.quarter);
+    let rows = annual;
+    let dates = '';
+    if (filters.report === 'current' || filters.report === 'quarter') {
+      rows = quarter == null ? [] : annual.filter(row => row.quarter === quarter);
+      if (quarter == null) dates = 'No active quarter';
+      else {
+        const index = quarter - 1;
+        const override = state.quarters[fiscalYear]?.[calendar]?.[index];
+        const {start,end} = override?.start ? override : defaultQuarter(fiscalYear,calendar,index);
+        dates = `Q${quarter} FY${fiscalYear} · ${format(start)} – ${format(end)}`;
+      }
+    } else if (custom) {
+      rows = validDates ? annual.filter(row => row.reportDate >= filters.from && row.reportDate <= filters.to) : [];
+    }
+    const consultants = new Map();
+    for (const row of rows) {
+      if (!consultants.has(row.consultant)) consultants.set(row.consultant, []);
+      consultants.get(row.consultant).push(row);
+    }
+    const tags = calendar === responseRate ? ['Response Rate','Taken','Eligible'] : ['Scored','Awaiting score','Average score'];
+    const consultantRows = unique([...consultants.keys()]).map(name => tr([
+      `<button type="button" class="link" data-action="consultant" data-id="${escapeHTML(name)}" data-calendar="${calendar}">${escapeHTML(name)}</button>`,
+      ...measures(consultants.get(name), calendar, true)
+    ]));
+    const footer = tr(['Studio Total', ...measures(rows,calendar,true)]);
+    const yearly = snapshot || custom || filters.report === 'yearly' ? '' :
+      `<section class="panel"><h2>Yearly totals</h2>${table(['Period', ...tags], [], tr([`FY${fiscalYear}`, ...measures(annual,calendar,true)]), false)}</section>`;
+    return `<section class="panel"><h2>${calendar}</h2>${dates ? `<p>${dates}</p>` : ''}
+      ${table(['Consultant', ...tags], consultantRows, footer)}</section>${yearly}`;
+  }).join('');
+  const canImport = types.includes(filters.survey);
+  const buttons = filters.survey === 'Needs Score' ? '' : action('Capture view','capture') + (canImport ? action(`Import ${filters.survey}`,'import-surveys','primary',filters.survey) : '');
+  const views = ['Snapshot', ...calendars, 'Needs Score'].map(item => `<button type="button" class="${item === filters.survey ? 'primary' : ''}" aria-pressed="${item === filters.survey}" data-action="survey-view" data-id="${item}">${item}</button>`).join('');
+  return heading('Survey Scorecard','Consultant results by reporting period.', buttons) +
+    `<div class="actions survey-views interactive" role="group" aria-label="Reporting year">${yearTabs}</div>
+    <div class="actions survey-views interactive" role="group" aria-label="Survey views">${views}</div>
+    ${filters.survey === 'Needs Score' ? needsScore(year) : `<div class="filters interactive">${periodFilters}</div>
+    ${action('Exit capture view','capture','capture-close')}
+    <section id="report" aria-label="Scorecard report"><div class="report-brand"><img src="/kb%20logo.png" alt="KB Home" width="40" height="40"><span>Austin Design Studio</span></div>
+    <div class="heading"><div><h2>${snapshot ? 'Studio Snapshot' : 'Survey report'} · ${title}</h2>
+    ${custom && !validDates ? '<p>Choose a start and end date in order.</p>' : ''}
+    ${snapshot || filters.survey === responseRate ? '<p>Response Rate reports Design appointments in the following month. A score counts as a received response.</p>' : ''}</div></div>
+    ${bonusLegend()}${sections}</section>`}`;
+}
+
+function brickLog() {
+  const homes = state.homes.filter(home => filters.hidden || !home.hidden);
+  const materials = unique([...state.materials.filter(item => item.type === 'Brick').map(item => item.name), ...homes.map(home => home.Brick)]);
+  const stages = ['brick','community','plan','elevation'];
+  let filtered = homes;
+  let inputs = '';
+  for (const field of stages) {
+    const values = field === 'brick' ? materials : unique(filtered.map(home => home[field]));
+    if (filters[field] && !values.includes(filters[field])) filters[field] = '';
+    inputs += select(field, field[0].toUpperCase() + field.slice(1), [['','All'], ...values], filters[field]);
+    if (filters[field]) filtered = filtered.filter(home => home[field === 'brick' ? 'Brick' : field] === filters[field]);
+  }
+  return heading('Brick Log','Find exterior selections by brick, community, plan, and elevation.',action('Import addresses','import-homes','primary')) +
+    `<div class="filters">${inputs}<label><span><input id="hidden" type="checkbox" ${filters.hidden ? 'checked' : ''}> Include hidden</span></label></div><section class="panel"><div class="heading"><h2>Addresses</h2><span class="pill">${filtered.length} addresses</span></div>
+    ${table(['Address','Community','Plan','Elevation','Brick','Trim','Siding',''], filtered.map(home => tr([escapeHTML(home.address) + (home.hidden ? ' <span class="pill">Hidden</span>' : ''), ...['community','plan','elevation',...materialTypes].map(field => escapeHTML(home[field] || '—')), action('Edit selections','home','link',home.id)])))}</section>`;
+}
+
+function admin() {
+  const settings = state.quarters[filters.year] || {};
+  return heading('Admin','Set survey reporting dates.') +
+    `<section class="panel"><h2>Survey quarters</h2><p>The reporting year is the year the calendar ends. Leave dates blank to use the default ranges shown. Enter both dates to override a quarter.</p>
+    <div class="stack"><label>Reporting year<input id="admin-year" type="number" min="1900" max="9999" value="${escapeHTML(filters.year)}"></label>
+    <form id="quarter-form" class="stack"><div class="periods">${calendars.map((type, t) => `<div><h3>${type}</h3>${[0,1,2,3].map(q => `<div class="row"><strong title="${defaultQuarter(filters.year,type,q).start} to ${defaultQuarter(filters.year,type,q).end}">Q${q+1}</strong><label>Start<input type="date" name="start-${t}-${q}" value="${escapeHTML(settings[type]?.[q]?.start || '')}"></label><label>End<input type="date" name="end-${t}-${q}" value="${escapeHTML(settings[type]?.[q]?.end || '')}"></label><span class="subtle">Default ${defaultQuarter(filters.year,type,q).start} to ${defaultQuarter(filters.year,type,q).end}</span></div>`).join('')}</div>`).join('')}</div><div><button class="primary">Save quarters</button></div></form></div></section>`;
+}
+
+function render() {
+  if (!state) return;
+  const route = ['admin'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'scorecard';
+  for (const link of document.querySelectorAll('nav a')) {
+    if (link.hash === '#' + route) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  document.body.classList.toggle('capture', capture && route === 'scorecard');
+  view.innerHTML = ({ scorecard, admin })[route]();
+}
+
+function consultant(name, sort = 'new', calendar = filters.survey) {
+  const response = calendar === responseRate;
+  const type = response ? types[0] : calendar;
+  const year = selectedReportingYear();
+  const rows = state.surveys.filter(row => {
+    if (row.consultant !== name || row.type !== type) return false;
+    const date = response ? responseReportingDate(row.date) : row.date;
+    return reportingPeriod({date},calendar).year === year;
+  }).sort((a,b) => {
+    if (sort === 'pending') {
+      const pending = row => row.score == null && (!response || row.eligible);
+      const order = Number(pending(b)) - Number(pending(a));
+      if (order) return order;
+    }
+    if (sort === 'old') return a.date.localeCompare(b.date);
+    if (sort === 'high' || sort === 'low') {
+      if (a.score == null || b.score == null) return Number(a.score == null) - Number(b.score == null);
+      return sort === 'high' ? b.score - a.score : a.score - b.score;
+    }
+    return b.date.localeCompare(a.date);
+  });
+  openDialog(name,`<p>${calendar} · FY${year}</p><div class="stack" data-consultant="${escapeHTML(name)}" data-calendar="${calendar}">${select('survey-sort','Sort by',[['new','Newest date'],['pending','Awaiting survey first'],['old','Oldest date'],['high','Highest score'],['low','Lowest score']],sort)}
+  ${table(response ? ['Appointment date','Reporting month','Address','Response'] : ['Date','Address','Score',''],rows.map(row => {
+    const awaiting = row.score == null && (!response || row.eligible);
+    const status = row.score == null ? 'Awaiting survey' : pretty(Math.floor(row.score / 10000));
+    const cells = [row.date,escapeHTML(row.address)];
+    if (response) {
+      const month = new Intl.DateTimeFormat('en-US',{month:'short',year:'numeric',timeZone:'UTC'})
+        .format(new Date(responseReportingDate(row.date)));
+      cells.splice(1,0,month);
+      cells.push(!row.eligible ? 'Ineligible' : row.score == null ? 'Awaiting response' : 'Received');
+    } else cells.push(status, action(row.score == null ? 'Add Score' : 'Edit Score','survey-score','link',row.id));
+    return tr(cells, awaiting ? 'survey-awaiting' : '');
+  }))}</div>`);
+  document.querySelector('#survey-sort').focus();
+}
+
+function scoreEditor(id) {
+  const row = state.surveys.find(item => item.id === id);
+  if (!row) return;
+  const score = row.score == null ? '' : String(row.score / 1000000);
+  const sort = document.querySelector('#survey-sort')?.value || 'new';
+  const calendar = row.type;
+  openDialog(row.score == null ? 'Add Score' : 'Edit Score', `<p>${escapeHTML(row.consultant)} · ${escapeHTML(row.address)} · ${row.date}</p>
+    <form id="score-form" class="stack" data-id="${escapeHTML(id)}" data-sort="${sort}" data-calendar="${calendar}">
+    <label>Score (%)<input name="score" type="text" inputmode="decimal" value="${escapeHTML(score)}" placeholder="95.25" required></label>
+    ${row.type === types[0] ? `<label><span><input type="checkbox" name="eligible" ${row.eligible ? 'checked' : ''}> Eligible for Response Rate</span></label>` : ''}
+    <div class="actions"><button class="primary">Save Score</button><button type="button" data-action="consultant" data-id="${escapeHTML(row.consultant)}" data-calendar="${calendar}" ${filters.survey === 'Needs Score' ? 'hidden' : ''}>Back to surveys</button></div><p class="error" role="alert"></p></form>`);
+}
+
+function updateScore(form) {
+  const values = new FormData(form);
+  const score = parseScore(values.get('score'));
+  if (score == null) throw Error('Enter a score.');
+  return {...state,surveys:state.surveys.map(row => row.id === form.dataset.id
+    ? {...row,score,eligible:row.type === types[0] && values.has('eligible')} : row)};
+}
+
+function homeEditor(id) {
+  const home = state.homes.find(row => row.id === id);
+  openDialog(home.address,`<p>${[home.community,home.plan,home.elevation].map(escapeHTML).join(' · ')}</p>
+   <form id="home-form" class="stack" data-id="${id}">${materialTypes.map(type => `<label>${type}<input name="${type}" list="list-${type}" value="${escapeHTML(home[type] || '')}" placeholder="Choose or type a material" maxlength="180"></label><datalist id="list-${type}">${unique(state.materials.filter(item => item.type === type && item.active).map(item => item.name)).map(name => option(name,name,'')).join('')}</datalist>`).join('')}
+   <label><span><input type="checkbox" name="hidden" ${home.hidden ? 'checked' : ''}> Hide this address from the log</span></label><button class="primary">Save selections</button><p class="error" role="alert"></p></form>`);
+}
+
+function materialEditor(id) {
+  const item = state.materials.find(row => row.id === id);
+  openDialog(item ? 'Edit material' : 'Add material',`<form id="material-form" class="stack" data-id="${escapeHTML(id)}">
+  <label>Type<select name="type" ${item ? 'disabled' : ''}>${materialTypes.map(type => option(type,type,item?.type)).join('')}</select></label>
+  <label>Name<input name="name" required maxlength="180" value="${escapeHTML(item?.name)}"></label>
+  <label><span><input type="checkbox" name="active" ${item?.active === false ? '' : 'checked'}> Active in dropdowns</span></label>
+  ${item ? '<label><span><input type="checkbox" name="hide"> Hide all addresses using this material</span></label>' : ''}
+  <button class="primary">Save material</button><p class="error" role="alert"></p></form>`);
+}
+
+const templates = {
+  surveys: ['Consultant','Date','Address'],
+  homes: ['Community','Address','Plan','Elevation']
+};
+let pendingImport;
+
+function importDialog(kind, type = '') {
+  pendingImport = null;
+  openDialog(kind === 'surveys' ? `Import ${type}` : 'Import addresses',`<p>Upload an Excel or CSV file, or paste cells. ${kind === 'surveys' ? 'Headings are optional. Without headings, use Consultant, Date, Address in that order.' : 'Include the column headings.'}</p>
+  <form id="import-form" class="stack" data-kind="${kind}" data-type="${type}"><label>Spreadsheet<input name="file" type="file" accept=".xlsx,.xls,.csv,.tsv"></label>
+  <label>Paste from Excel<textarea name="paste" placeholder="${escapeHTML(templates[kind].join(' | '))}"></textarea></label>
+  ${kind === 'surveys' ? '<p class="subtle">Import Consultant, Date, and Address. Appointment dates determine the reporting year. Add scores from the consultant’s survey list after importing.</p>' : ''}
+  <div class="actions"><a class="button" download="${kind}-template.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(templates[kind].join(',')+'\n')}">Download template</a><button class="primary">Review import</button></div>
+  <div id="import-preview"></div><p class="error" role="alert"></p></form>`);
+}
+
+function parseDate(value) {
+  if (typeof value === 'number') {
+    const date = XLSX.SSF.parse_date_code(value);
+    if (!date) throw Error('Invalid Excel date');
+    value = `${date.y}-${String(date.m).padStart(2,'0')}-${String(date.d).padStart(2,'0')}`;
+  }
+  let raw = String(value ?? '').trim();
+  const us = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (us) raw = `${us[3]}-${us[1].padStart(2,'0')}-${us[2].padStart(2,'0')}`;
+  const parsed = new Date(raw);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || !Number.isFinite(+parsed) || parsed.toISOString().slice(0,10) !== raw) throw Error('Use a valid date such as 2026-12-04 or 12/4/2026');
+  return raw;
+}
+
+function parseScore(value) {
+  if (value === '' || value == null) return null;
+  const raw = String(value).trim();
+  const match = raw.match(/^(\d{1,3})(?:\.(\d{1,6}))?%?$/);
+  if (!match) throw Error('Score must be a percentage with up to six decimal places');
+  const score = Number(match[1]) * 1000000 + Number((match[2] || '').padEnd(6,'0'));
+  if (score > 100000000) throw Error('Score must be between 0% and 100%');
+  return score;
+}
+
+const surveyKey = row => [row.date,row.consultant,row.address,row.type].map(key).join('\u0000');
+const homeKey = row => [row.community,row.address].map(key).join('\u0000');
+
+async function reviewImport(form) {
+  pendingImport = null;
+  document.querySelector('#import-preview').replaceChildren();
+  const kind = form.dataset.kind;
+  const file = form.elements.file.files[0];
+  const paste = form.elements.paste.value.trim();
+  if (!file && !paste) throw Error('Choose a file or paste rows from Excel.');
+  if (file && paste) throw Error('Choose one import source.');
+  if (file?.size > 10000000) throw Error('Choose a spreadsheet under 10 MB.');
+  const book = file ? XLSX.read(await file.arrayBuffer(), {type:'array',cellNF:true,raw:true}) : XLSX.read(paste,{type:'string',raw:true,FS:paste.includes('\t') ? '\t' : ','});
+  const sheet = book.Sheets[book.SheetNames[0]];
+  if (!sheet) throw Error('The workbook has no sheets.');
+  const spacedRows = kind === 'surveys' && paste && !paste.includes('\t')
+    ? paste.split(/\r?\n/).map(line => line.match(/^(.+?) {2,}(\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2}) {2,}(.+)$/)?.slice(1)) : [];
+  const matrix = spacedRows.length && spacedRows.every(Boolean) ? spacedRows
+    : XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',blankrows:true,raw:true});
+  const required = templates[kind].map(key);
+  const first = matrix.findIndex(row => row.some(cell => String(cell).trim()));
+  if (first < 0) throw Error('No data rows found.');
+  const firstRow = matrix[first].map(key);
+  const header = firstRow.map(name => name === 'elecation' && kind === 'homes' ? 'elevation' : name);
+  const hasHeadings = kind === 'homes' || header.some(name => required.includes(name));
+  const dataStart = first + Number(hasHeadings);
+  const columns = hasHeadings ? header : required;
+  const missing = templates[kind].filter(name => !columns.includes(key(name)));
+  if (missing.length) throw Error('Missing columns: ' + missing.join(', '));
+  const identity = kind === 'homes' ? homeKey : surveyKey;
+  const original = new Map(state[kind].map(row => [identity(row),row]));
+  const next = new Map(original);
+  const errors = [];
+  const seen = new Set();
+  const importedYears = new Map();
+  let updated = 0;
+  let added = 0;
+  const knownConsultants = new Map(state.surveys.map(row => [key(row.consultant), row.consultant]));
+  for (const [offset, cells] of matrix.slice(dataStart).entries()) {
+    if (cells.every(cell => !String(cell).trim())) continue;
+    const cell = name => cells[columns.indexOf(key(name))] ?? '';
+    const get = name => String(cell(name)).trim();
+    let row;
+    try {
+      if (!hasHeadings && cells.slice(required.length).some(cell => String(cell).trim())) {
+        throw Error('Use three columns in this order: Consultant, Date, Address');
+      }
+      if (kind === 'homes') {
+        row = Object.fromEntries(templates.homes.map(name => [key(name),get(name)]));
+        if (Object.values(row).some(value => !value)) throw Error('Community, Address, Plan, and Elevation are required');
+      } else {
+        const type = form.dataset.type;
+        const consultant = get('Consultant');
+        const address = get('Address');
+        if (!types.includes(type) || !consultant || !address) throw Error('Consultant and address are required');
+        const date = parseDate(cell('Date'));
+        const normalizedConsultant = knownConsultants.get(key(consultant)) || consultant;
+        knownConsultants.set(key(consultant), normalizedConsultant);
+        row = { date, consultant:normalizedConsultant, address, type };
+      }
+      const id = identity(row);
+      if (seen.has(id)) throw Error('Duplicate row in this import');
+      seen.add(id);
+      if (kind === 'surveys') {
+        const {year} = reportingPeriod(row);
+        importedYears.set(year, (importedYears.get(year) || 0) + 1);
+      }
+      const existing = original.get(id);
+      const defaults = kind === 'surveys'
+        ? { score:null, eligible:row.type === types[0] } : {};
+      const merged = { id: crypto.randomUUID(), ...defaults, ...existing, ...row };
+      next.set(id, merged);
+      if (existing) updated++;
+      else added++;
+    } catch (error) {
+      errors.push(`Row ${dataStart + offset + 1}: ${error.message}`);
+    }
+  }
+  if (errors.length) throw Error(errors.slice(0,8).join(' · ') + (errors.length > 8 ? ` · ${errors.length} total errors` : ''));
+  if (!added && !updated) throw Error('No data rows found.');
+  pendingImport = { kind, rows:[...next.values()], added, updated };
+  const yearSummary = [...importedYears].sort().map(([year,count]) => `FY${year}: ${count}`).join(' · ');
+  document.querySelector('#import-preview').innerHTML = `<div class="notice">${added} new · ${updated} existing${yearSummary ? `<br>${yearSummary}` : ''}</div>${action('Save import','commit-import','primary')}`;
+}
+
+function updateQuarters(form) {
+  const values = new FormData(form);
+  const config = {};
+  for (const [index,type] of calendars.entries()) {
+    config[type] = Array.from({length:4}, (_,q) => {
+      const start = values.get(`start-${index}-${q}`);
+      const end = values.get(`end-${index}-${q}`);
+      if (Boolean(start) !== Boolean(end) || (start && end < start)) throw Error(`${type} Q${q+1} needs a valid start and end date.`);
+      return {start,end};
+    });
+  }
+  const quarters = {...state.quarters,[filters.year]:config};
+  for (const type of calendars) {
+    const dates = Object.values(quarters).flatMap(setting => setting[type] || []).filter(period => period.start).sort((a,b) => a.start.localeCompare(b.start));
+    if (dates.some((period,i) => i > 0 && period.start <= dates[i-1].end)) throw Error(`${type} quarter dates overlap.`);
+  }
+  return {...state,quarters};
+}
+
+function updateHome(form) {
+  const values = new FormData(form);
+  const materials = [...state.materials];
+  const home = {...state.homes.find(item => item.id === form.dataset.id), hidden:values.has('hidden')};
+  for (const type of materialTypes) {
+    const name = String(values.get(type)).trim();
+    const existing = materials.find(item => item.type === type && key(item.name) === key(name));
+    if (existing && !existing.active && key(home[type]) !== key(name)) throw Error(`${existing.name} is inactive.`);
+    if (name && !existing) materials.push({id:crypto.randomUUID(),type,name,active:true});
+    home[type] = existing?.name || name;
+  }
+  return {...state,materials,homes:state.homes.map(item => item.id === home.id ? home : item)};
+}
+
+function updateMaterial(form) {
+  const values = new FormData(form);
+  const previous = state.materials.find(item => item.id === form.dataset.id);
+  const name = String(values.get('name')).trim();
+  const type = previous?.type || values.get('type');
+  if (!name) throw Error('Enter a material name.');
+  if (state.materials.some(item => item.id !== previous?.id && item.type === type && key(item.name) === key(name))) throw Error('This material already exists.');
+  const entry = {id:previous?.id || crypto.randomUUID(), type, name, active:values.has('active')};
+  const materials = [...state.materials.filter(item => item.id !== entry.id),entry];
+  const homes = state.homes.map(home => previous && home[type] === previous.name ?
+    {...home,[type]:name,hidden:home.hidden || values.has('hide')} : home);
+  return {...state,materials,homes};
+}
+
+document.addEventListener('change', event => {
+  const {id,value,checked} = event.target;
+  if (event.target.closest('#import-form')) {
+    pendingImport = null;
+    document.querySelector('#import-preview').replaceChildren();
+  }
+  if (id === 'survey-sort') {
+    const {consultant:name,calendar} = event.target.closest('[data-consultant]').dataset;
+    return consultant(name,value,calendar);
+  }
+  if (id === 'admin-year') {
+    if (/^\d{4}$/.test(value) && Number(value) >= 1900) filters.year = value;
+    else tell('Enter a valid four-digit reporting year.', true);
+    return render();
+  }
+  if (Object.hasOwn(filters,id)) {
+    filters[id] = id === 'hidden' ? checked : value;
+    render();
+  }
+});
+
+document.addEventListener('input', event => {
+  if (event.target.matches('#import-form textarea')) {
+    pendingImport = null;
+    document.querySelector('#import-preview').replaceChildren();
+  }
+});
+
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-action]');
+  if (!button || !state) return;
+  const {action:name,id} = button.dataset;
+  if (name === 'close') return dialog.close();
+  if (name === 'capture') {
+    capture = !capture;
+    render();
+    return;
+  }
+  if (name === 'report-year' && /^\d{4}$/.test(id)) {
+    filters.reportYear = id;
+    filters.report = filters.survey === 'Snapshot' ? 'all-quarters' : 'yearly';
+    render();
+    view.querySelector('[data-action="report-year"][aria-pressed="true"]')?.focus();
+    return;
+  }
+  if (name === 'survey-view' && ['Snapshot', ...calendars, 'Needs Score'].includes(id)) {
+    filters.survey = id;
+    if (calendars.includes(id) && filters.report === 'all-quarters') filters.report = 'yearly';
+    render();
+    view.querySelector('[data-action="survey-view"][aria-pressed="true"]')?.focus();
+    return;
+  }
+  if (name === 'survey-score') return scoreEditor(id);
+  if (name === 'goal-info') return openDialog('Progress to Max', `<p>${escapeHTML(id)}</p>`);
+  if (name === 'snapshot-consultant') {
+    const index = id.lastIndexOf('\n');
+    return consultant(id.slice(0,index),'new',id.slice(index+1));
+  }
+  if (name === 'consultant') return consultant(id, 'new', button.dataset.calendar || filters.survey);
+  if (name === 'home') return homeEditor(id);
+  if (name === 'material' || name === 'new-material') return materialEditor(id);
+  if (name === 'import-surveys' || name === 'import-homes') return importDialog(name.slice(7), id);
+  if (name === 'commit-import' && pendingImport) {
+    const {kind,rows,added,updated} = pendingImport;
+    button.disabled = true;
+    try {
+      await save({...state,[kind]:rows});
+      if (kind === 'surveys' && rows.length) filters.year = rows.map(row => reportingPeriod(row).year).sort().at(-1);
+      pendingImport = null;
+      dialog.close();
+      tell(`Import saved. ${added} new and ${updated} updated.`);
+      render();
+    } catch (error) {
+      button.disabled = false;
+      dialog.querySelector('.error').textContent = error.message;
+    }
+  }
+});
+
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  if (!['quarter-form','home-form','material-form','import-form','score-form'].includes(form.id)) return;
+  event.preventDefault();
+  const button = form.querySelector('button:not([type="button"])');
+  const errorNode = form.querySelector('.error');
+  if (errorNode) errorNode.textContent = '';
+  button.disabled = true;
+  try {
+    if (form.id === 'import-form') return await reviewImport(form);
+    const update = {'quarter-form':updateQuarters,'home-form':updateHome,'material-form':updateMaterial,'score-form':updateScore}[form.id];
+    await save(update(form));
+    tell('Changes saved.');
+    render();
+    if (form.id === 'score-form' && filters.survey !== 'Needs Score') {
+      const row = state.surveys.find(item => item.id === form.dataset.id);
+      consultant(row.consultant, form.dataset.sort, form.dataset.calendar);
+    } else if (dialog.open) dialog.close();
+  } catch (error) {
+    if (errorNode) errorNode.textContent = error.message;
+    else tell(error.message,true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+window.addEventListener('hashchange', () => { capture = false; tell(''); render(); });
+function overviewData() {
+  const today = studioToday();
+  const periods = calendars.map(calendar => ({calendar,...reportingPeriod({date:today},calendar)}));
+  const groups = periods.map(({calendar,year,quarter}) => state.surveys.filter(row => {
+    if (row.type !== (calendar === responseRate ? types[0] : calendar) || quarter == null) return false;
+    const date = calendar === responseRate ? responseReportingDate(row.date) : row.date;
+    const period = reportingPeriod({date},calendar);
+    return period.year === year && period.quarter === quarter;
+  }));
+  const values = groups => groups.map((rows,index) => measures(rows,calendars[index])[index === 2 ? 0 : 2]);
+  const names = unique(groups.flat().map(row => row.consultant));
+  const consultants = names.map(name => [name,...values(groups.map(rows => rows.filter(row => row.consultant === name)))]);
+  const missing = state.homes.filter(home => !home.hidden && !String(home.Brick ?? '').trim());
+  return {
+    missingCount:missing.length,
+    addresses:missing.slice(0,10).map(({address,community}) => ({address,community})),
+    periods:periods.map(({year,quarter}) => quarter == null ? 'No active quarter' : `Q${quarter} FY${year}`),
+    consultants,
+    total:values(groups)
+  };
+}
+
+
+function sendScorecardSummary() {
+  if (window.parent === window) return;
+  const {periods,consultants,total} = overviewData();
+  window.parent.postMessage({type:'studio-scorecard-summary',periods,consultants,total},location.origin);
+}
+
+tell('Loading scorecard…');
+loadState().then(() => { tell(''); render(); sendScorecardSummary(); })
+  .catch(error => tell(error.message,true));
+</script>
+</body></html>
