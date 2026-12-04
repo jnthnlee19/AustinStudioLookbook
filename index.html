@@ -1319,7 +1319,7 @@
         <a href="#hub-lookbook" data-hub-tab>Lookbook</a>
         <a href="#hub-previews" data-hub-tab>Previews</a>
         <a href="#hub-plot-maps" data-hub-tab>Plot Map</a>
-        <a href="https://austin-studio-hub-tools.c4xcmq4x67.chatgpt.site/#brick" target="_blank" rel="noopener">Brick Log</a>
+        <a href="#hub-brick" data-hub-tab>Brick Log</a>
         <a href="#hub-scorecard" data-hub-tab>Scorecard</a>
         <a href="#hub-misc" data-hub-tab>Misc</a>
       </nav>
@@ -1330,6 +1330,9 @@
            THREE-COLUMN STUDIO HUB
            ========================= -->
       <div class="studio-grid">
+        <section id="hub-brick" data-hub-panel hidden>
+          <iframe id="hubBrickLogFrame" class="hub-scorecard-frame" title="Brick Log" src="/studio-brick-log.html"></iframe>
+        </section>
         <section id="hub-scorecard" data-hub-panel hidden>
           <iframe id="hubScorecardFrame" class="hub-scorecard-frame" title="Survey Scorecard" src="/studio-scorecard.html"></iframe>
         </section>
@@ -1347,8 +1350,8 @@
               <div id="untrackedPreviews">Loading Preview sign-ins…</div>
             </article>
             <article class="hub-column hub-overview-card">
-              <h3><a href="https://austin-studio-hub-tools.c4xcmq4x67.chatgpt.site/#brick" target="_blank" rel="noopener">Addresses missing brick</a></h3>
-              <p>Find addresses awaiting a brick selection.</p>
+              <h3><a href="#hub-brick">Addresses missing brick</a></h3>
+              <p>Find addresses awaiting a brick selection.</p><div id="homeBrickLogSummary"></div>
             </article>
             <article class="hub-column hub-overview-card">
               <h3><a href="#hub-scorecard">Current-quarter Scorecard</a></h3>
@@ -3268,10 +3271,16 @@
       const tabs = [...document.querySelectorAll("[data-hub-tab]")];
       const panels = [...grid.querySelectorAll("[data-hub-panel]")];
 
+      let previousPanel;
       function showHubSection() {
         const hash = window.location.hash;
         const active = tabs.find(tab => tab.hash === hash) || tabs[0];
         const panelId = active.hash.slice(1);
+        const frame = document.getElementById(panelId === "hub-brick" ? "hubBrickLogFrame" : "hubScorecardFrame");
+        if (previousPanel && previousPanel !== panelId && (panelId === "hub-brick" || panelId === "hub-scorecard")) {
+          frame.contentWindow.location.reload();
+        }
+        previousPanel = panelId;
 
         grid.classList.add("hub-tabbed");
         for (const panel of panels) panel.hidden = panel.id !== panelId;
@@ -3303,6 +3312,33 @@
         const foot = table.createTFoot().insertRow();
         ["Studio Total",...total].forEach(value => { foot.insertCell().textContent = value; });
         document.getElementById("homeScorecardSnapshot").replaceChildren(table);
+      });
+      window.addEventListener("message",event => {
+        const frame = document.getElementById("hubBrickLogFrame");
+        if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.type !== "studio-brick-summary") return;
+        const {addresses,count} = event.data;
+        const content = document.getElementById("homeBrickLogSummary");
+        if (!count) {
+          content.textContent = "No active addresses are missing brick.";
+          return;
+        }
+        const list = document.createElement("ul");
+        list.className = "hub-overview-list";
+        for (const {address,community} of addresses) {
+          const row = document.createElement("li");
+          const label = document.createElement("span");
+          label.textContent = address;
+          const meta = document.createElement("small");
+          meta.textContent = community;
+          row.append(label,meta);
+          list.append(row);
+        }
+        content.replaceChildren(list);
+        if (count > addresses.length) {
+          const note = document.createElement("p");
+          note.textContent = `Showing ${addresses.length} of ${count} addresses.`;
+          content.append(note);
+        }
       });
       window.addEventListener("hashchange", showHubSection);
       showHubSection();
