@@ -38,7 +38,25 @@ tr.survey-awaiting td:first-child{box-shadow:inset 3px 0 #c98a14}
 .goal-info{padding:0;width:18px;height:18px;border-radius:50%;margin-left:4px;font-size:11px;font-weight:700;vertical-align:middle}
 .snapshot-quarter td:not(:first-child){white-space:normal}
 
-body{background:transparent} main.shell{padding-top:18px}</style><script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
+body{background:transparent} main.shell{padding-top:18px}
+.address-list .table-scroll {overflow:visible}
+.address-list table {table-layout:fixed}
+.address-list th:first-child {width:23%}
+.address-list th, .address-list td {padding:9px 7px;white-space:normal;overflow-wrap:anywhere}
+.address-list .cell-label {display:none}
+.address-list .address-link {text-align:left;white-space:normal;overflow-wrap:anywhere;font-weight:700;max-width:100%}
+.address-list .brick-saved {background:#e7f5ea;color:#176238;border-radius:4px;padding:2px 5px}
+.address-list .address-link:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+.filters label, .filters select {max-width:100%}
+@media (max-width:760px) {
+  .address-list thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .address-list table, .address-list tbody {display:block}
+  .address-list tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .address-list td {display:block;padding:0;border:0;min-width:0}
+  .address-list td:first-child {grid-column:1 / -1}
+  .address-list .cell-label {display:block;color:var(--muted);font-size:0.875rem;font-weight:650}
+}
+</style><script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
 </head><body>
 <nav class="shell" aria-label="Brick Log tools"><a id="brickView" href="#brick">Brick Log</a><a id="materialView" href="#materials">Material settings</a></nav>
 <main class="shell"><div id="status" role="status"></div><div id="view"></div></main>
@@ -87,8 +105,8 @@ function heading(title, description, buttons = '') {
   return `<div class="heading"><div><h1>${title}</h1><p>${description}</p></div><div class="actions interactive">${buttons}</div></div>`;
 }
 
-function table(headers, rows, footer = '', showEmpty = true) {
-  return `<div class="table-scroll"><table><thead><tr>${headers.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : showEmpty ? `<tr><td class="empty" colspan="${headers.length}">No records to show.</td></tr>` : ''}</tbody>${footer ? `<tfoot>${footer}</tfoot>` : ''}</table></div>`;
+function table(headers, rows, footer = '', showEmpty = true, responsive = false) {
+  return `<div class="table-scroll"><table${responsive ? ' role="table"' : ''}><thead><tr>${headers.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody${responsive ? ' role="rowgroup"' : ''}>${rows.length ? rows.join('') : showEmpty ? `<tr><td class="empty" colspan="${headers.length}">No records to show.</td></tr>` : ''}</tbody>${footer ? `<tfoot>${footer}</tfoot>` : ''}</table></div>`;
 }
 const tr = (cells, rowClass = '') => `<tr${rowClass ? ` class="${rowClass}"` : ''}>${cells.map(cell => `<td>${cell}</td>`).join('')}</tr>`;
 
@@ -104,9 +122,23 @@ function brickLog() {
     inputs += select(field, field[0].toUpperCase() + field.slice(1), [['','All'], ...values], filters[field]);
     if (filters[field]) filtered = filtered.filter(home => home[field === 'brick' ? 'Brick' : field] === filters[field]);
   }
+  const columns = [
+    ['Community','community'], ['Plan','plan'], ['Elevation','elevation'],
+    ['Brick','Brick'], ['Trim','Trim'], ['Siding','Siding'], ['Stone','Stone']
+  ];
+  const rows = filtered.map(home => {
+    const saved = Boolean(String(home.Brick ?? '').trim());
+    const address = `<button type="button" class="link address-link${saved ? ' brick-saved' : ''}" data-action="home" data-id="${escapeHTML(home.id)}" aria-label="Edit selections for ${escapeHTML(home.address)}">${escapeHTML(home.address)}</button>`;
+    const hidden = home.hidden ? ' <span class="pill">Hidden</span>' : '';
+    const details = columns.map(([label, field]) => {
+      const value = home[field] || (field === 'Stone' && home.hasStone ? 'Awaiting selection' : '—');
+      return `<td role="cell"><span class="cell-label" aria-hidden="true">${label}</span>${escapeHTML(value)}</td>`;
+    });
+    return `<tr role="row"><td role="cell">${address}${hidden}</td>${details.join('')}</tr>`;
+  });
   return heading('Brick Log','Find exterior selections by brick, community, plan, and elevation.',action('Import addresses','import-homes','primary')) +
-    `<div class="filters">${inputs}<label><span><input id="hidden" type="checkbox" ${filters.hidden ? 'checked' : ''}> Include hidden</span></label></div><section class="panel"><div class="heading"><h2>Addresses</h2><span class="pill">${filtered.length} addresses</span></div>
-    ${table(['Address','Community','Plan','Elevation','Brick','Trim','Siding','Stone',''], filtered.map(home => tr([escapeHTML(home.address) + (home.hidden ? ' <span class="pill">Hidden</span>' : ''), ...['community','plan','elevation',...materialTypes].map(field => escapeHTML(home[field] || '—')), escapeHTML(home.Stone || (home.hasStone ? 'Awaiting selection' : '—')), action('Edit selections','home','link',home.id)])))}</section>`;
+    `<div class="filters">${inputs}<label><span><input id="hidden" type="checkbox" ${filters.hidden ? 'checked' : ''}> Include hidden</span></label></div><section class="panel address-list"><div class="heading"><h2>Addresses</h2><span class="pill">${filtered.length} addresses</span></div>
+    ${table(['Address', ...columns.map(([label]) => label)], rows, '', true, true)}</section>`;
 }
 
 function catalog() {
