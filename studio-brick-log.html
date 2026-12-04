@@ -56,16 +56,29 @@ body{background:transparent} main.shell{padding-top:18px}
   .address-list td:first-child {grid-column:1 / -1}
   .address-list .cell-label {display:block;color:var(--muted);font-size:0.875rem;font-weight:650}
 }
+
+.address-control {display:flex;align-items:baseline;gap:7px;min-width:0}
+.address-control input {flex:none;margin:0;accent-color:var(--ink)}
+.address-toolbar {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.share-sheet {margin-top:14px;padding:clamp(12px,3vw,24px);background:#fff;border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:6px;overflow-wrap:anywhere}
+.share-brand {font-size:0.875rem;font-weight:800;margin-bottom:4px}
+.share-home {padding:11px 0;border-bottom:1px solid var(--line)}
+.share-home:last-child {padding-bottom:0;border-bottom:0}
+.share-home p {font-size:0.875rem;margin-top:2px}
+.share-materials {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));gap:5px 12px;margin:6px 0 0}
+.share-materials dt {font-size:0.875rem;color:var(--muted)}
+.share-materials dd {margin:0;font-weight:650}
 </style><script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
 </head><body>
 <nav class="shell" aria-label="Brick Log tools"><a id="brickView" href="#brick">Brick Log</a><a id="materialView" href="#materials">Material settings</a></nav>
 <main class="shell"><div id="status" role="status"></div><div id="view"></div></main>
-<dialog id="dialog"><div id="dialog-content"></div></dialog>
+<dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
 <script>const view = document.querySelector('#view');
 const status = document.querySelector('#status');
 const dialog = document.querySelector('#dialog');
 const dialogContent = document.querySelector('#dialog-content');
 const materialTypes = ['Brick','Trim','Siding'];
+const selectedAddresses = new Set();
 const filters = {brick:'',community:'',plan:'',elevation:'',hidden:false};
 let state, revision, pendingImport;
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -97,7 +110,7 @@ async function save(next) {
 }
 
 function openDialog(title, html) {
-  dialogContent.innerHTML = `<div class="dialog-head"><h2>${escapeHTML(title)}</h2>${action('Close','close')}</div>${html}`;
+  dialogContent.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${escapeHTML(title)}</h2>${action('Close','close')}</div>${html}`;
   if (!dialog.open) dialog.showModal();
 }
 
@@ -130,15 +143,39 @@ function brickLog() {
     const saved = Boolean(String(home.Brick ?? '').trim());
     const address = `<button type="button" class="link address-link${saved ? ' brick-saved' : ''}" data-action="home" data-id="${escapeHTML(home.id)}" aria-label="Edit selections for ${escapeHTML(home.address)}">${escapeHTML(home.address)}</button>`;
     const hidden = home.hidden ? ' <span class="pill">Hidden</span>' : '';
+    const checkbox = home.hidden ? '' : `<input type="checkbox" data-share-address="${escapeHTML(home.id)}" aria-label="Select ${escapeHTML(home.address)} for customer preview" ${selectedAddresses.has(home.id) ? 'checked' : ''}>`;
     const details = columns.map(([label, field]) => {
       const value = home[field] || (field === 'Stone' && home.hasStone ? 'Awaiting selection' : '—');
       return `<td role="cell"><span class="cell-label" aria-hidden="true">${label}</span>${escapeHTML(value)}</td>`;
     });
-    return `<tr role="row"><td role="cell">${address}${hidden}</td>${details.join('')}</tr>`;
+    return `<tr role="row"><td role="cell"><div class="address-control">${checkbox}${address}</div>${hidden}</td>${details.join('')}</tr>`;
   });
   return heading('Brick Log','Find exterior selections by brick, community, plan, and elevation.',action('Import addresses','import-homes','primary')) +
-    `<div class="filters">${inputs}<label><span><input id="hidden" type="checkbox" ${filters.hidden ? 'checked' : ''}> Include hidden</span></label></div><section class="panel address-list"><div class="heading"><h2>Addresses</h2><span class="pill">${filtered.length} addresses</span></div>
+    `<div class="filters">${inputs}<label><span><input id="hidden" type="checkbox" ${filters.hidden ? 'checked' : ''}> Include hidden</span></label></div><section class="panel address-list"><div class="heading"><h2>Addresses</h2><div class="address-toolbar"><span class="pill">${filtered.length} addresses</span><span id="share-count" class="pill" role="status"></span><button type="button" class="primary" data-action="customer-preview">Customer preview</button><button type="button" data-action="clear-customer-preview">Clear selection</button></div></div>
     ${table(['Address', ...columns.map(([label]) => label)], rows, '', true, true)}</section>`;
+}
+
+function updateCustomerSelection() {
+  const count = selectedAddresses.size;
+  const status = document.querySelector('#share-count');
+  if (!status) return;
+  status.textContent = `${count} selected`;
+  document.querySelector('[data-action="customer-preview"]').disabled = count === 0;
+  document.querySelector('[data-action="clear-customer-preview"]').hidden = count === 0;
+}
+
+function customerPreview() {
+  const homes = state.homes.filter(home => !home.hidden && selectedAddresses.has(home.id));
+  if (!homes.length) return;
+  const rows = homes.map(home => {
+    const location = [home.community, home.plan && `Plan ${home.plan}`, home.elevation && `Elevation ${home.elevation}`]
+      .filter(Boolean).map(escapeHTML).join(' · ');
+    const materials = [...materialTypes, 'Stone']
+      .filter(type => String(home[type] ?? '').trim())
+      .map(type => `<div><dt>${type}</dt><dd>${escapeHTML(home[type])}</dd></div>`).join('');
+    return `<article class="share-home"><h3>${escapeHTML(home.address)}</h3>${location ? `<p>${location}</p>` : ''}${materials ? `<dl class="share-materials">${materials}</dl>` : ''}</article>`;
+  }).join('');
+  openDialog('Customer preview', `<section class="share-sheet"><div class="share-brand">KB HOME</div><h2>Exterior Selections</h2>${rows}</section>`);
 }
 
 function catalog() {
@@ -152,7 +189,12 @@ function render() {
   const admin = location.hash === '#materials';
   document.querySelector('#brickView').toggleAttribute('aria-current',!admin);
   document.querySelector('#materialView').toggleAttribute('aria-current',admin);
+  const visibleIds = new Set(state.homes.filter(home => !home.hidden).map(home => home.id));
+  for (const id of selectedAddresses) {
+    if (!visibleIds.has(id)) selectedAddresses.delete(id);
+  }
   view.innerHTML = admin ? catalog() : brickLog();
+  updateCustomerSelection();
 }
 function homeEditor(id) {
   const home = state.homes.find(row => row.id === id);
@@ -283,6 +325,13 @@ function sendBrickSummary() {
 
 document.addEventListener('change',event => {
   const {id,value,checked} = event.target;
+  const shareId = event.target.dataset.shareAddress;
+  if (shareId !== undefined) {
+    if (checked) selectedAddresses.add(shareId);
+    else selectedAddresses.delete(shareId);
+    updateCustomerSelection();
+    return;
+  }
   if (event.target.matches('#home-form [name="hasStone"]')) {
     const field = event.target.form.querySelector('#stone-selection');
     field.hidden = !checked;
@@ -309,6 +358,14 @@ document.addEventListener('click',async event => {
   if (name === 'close') return dialog.close();
   if (name === 'import-homes') return importAddresses();
   if (name === 'home') return homeEditor(id);
+  if (name === 'customer-preview') return customerPreview();
+  if (name === 'clear-customer-preview') {
+    selectedAddresses.clear();
+    view.querySelectorAll('[data-share-address]:checked').forEach(box => {box.checked = false;});
+    updateCustomerSelection();
+    view.querySelector('[data-share-address]')?.focus();
+    return;
+  }
   if (name === 'material' || name === 'new-material') return materialEditor(id);
   if (name !== 'commit-import' || !pendingImport) return;
   button.disabled = true;
