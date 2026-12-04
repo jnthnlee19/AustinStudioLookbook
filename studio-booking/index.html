@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Austin Design Studio Appointments</title><meta name="referrer" content="no-referrer">
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#222720;background:#f6f5f1;--yellow:#ffc527;--line:#dfdfd7;--muted:#536057}
+*{box-sizing:border-box}body{margin:0}.shell{width:min(1160px,calc(100% - 32px));margin:auto}header{background:#222720;color:white;border-bottom:4px solid var(--yellow)}.mast{display:flex;align-items:center;gap:12px;min-height:75px}.mark{display:grid;place-items:center;background:var(--yellow);color:#222720;font-size:23px;font-weight:850;width:43px;height:43px}.mast span{display:block;font-size:11px;letter-spacing:.13em;color:#f6e6ad}.mast strong{font-size:21px}main{padding:26px 0 60px}h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,5vw,43px);letter-spacing:-.035em}h2{font-size:22px;letter-spacing:-.02em}h3{font-size:16px}p{color:var(--muted);margin-top:6px}.lead{margin-bottom:20px}.panel{min-width:0;padding:18px;background:white;border:1px solid var(--line);border-radius:12px;margin-bottom:14px}.row{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.between{display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap}.stack{display:grid;gap:12px;margin-top:12px}.columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}.journey{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}.step,.pill{border-radius:6px;padding:5px 9px;background:#eeeee8;font-size:14px}.step[aria-current]{background:#fff0b9;font-weight:700}.step.done{background:#e4eee3}.button,button,input,select{font:inherit;color:inherit;border-radius:7px;border:1px solid #c9cbc2;background:white;padding:8px 11px}.button,button{cursor:pointer;text-decoration:none}.primary{background:var(--yellow);border-color:var(--yellow);font-weight:700}button:disabled{opacity:.55;cursor:default}label{display:grid;gap:4px;font-size:14px;font-weight:650}input,select{max-width:100%}input[type=url]{width:min(350px,100%)}.notice{margin-bottom:14px;background:#fff1c7;padding:9px 12px;border-radius:7px}.error{color:#932b25}.calendar{display:grid;grid-template-columns:repeat(5,minmax(145px,1fr));gap:8px;overflow:auto;margin-top:13px}.day{min-width:0;border:1px solid var(--line);border-radius:8px;padding:8px}.day h3{margin-bottom:8px}.slot{display:block;border-radius:5px;background:#f3f2ed;padding:5px 7px;margin-bottom:5px;font-size:13px;overflow-wrap:anywhere}.slot.requested{background:#dbead8;color:#244b2c}.slot.blocked{background:#eee8e5;color:#6c5d59}.slot b{display:block}.time-options{display:flex;flex-wrap:wrap;gap:8px;margin-top:7px}.time-options button:hover,.time-options button:focus-visible{border-color:#5b521d;background:#fff6d5}.request-list{margin:8px 0;padding:0;list-style:none}.request-list li{border-top:1px solid var(--line);padding:8px 0}.mini{font-size:13px}.link-field{width:min(650px,100%)}.progress{padding-left:20px;margin:8px 0}.empty{padding:10px 0}.customer-panel{width:min(770px,100%)}.customer-panel .panel{padding:20px}@media(max-width:760px){.columns{grid-template-columns:1fr}.calendar{grid-template-columns:repeat(5,minmax(135px,1fr))}}
+
+.stack-line{margin-top:10px}.request-list form span{flex:1;min-width:180px}
+
+.calendar-controls [aria-pressed="true"]{background:#fff0b9;border-color:#ab811b;font-weight:700}
+.day-calendar{margin-top:14px}
+.day-heading,.staffing{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.day-heading button{font-size:13px;padding:5px 8px}
+.day-date{font-weight:750}
+.staffing{justify-content:flex-start;margin:10px 0}
+.staff-check{display:flex;align-items:center;gap:4px}
+.time-row{border-top:1px solid var(--line);padding:6px 0}
+.time-label{font-size:13px;font-weight:700;color:var(--muted)}
+.slot-lanes{display:grid;gap:5px}
+.day-detail .time-row{display:grid;grid-template-columns:6.25rem minmax(0,1fr);gap:8px;align-items:start}
+.day-detail .slot-lanes{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.slot{margin:0;width:100%;text-align:left;min-width:0}
+button.slot:hover{border-color:#72673c}
+.slot.unavailable{background:#eee8e5;color:#6c5d59}
+.slot.confirmed{background:#dce9f7;color:#1e476a}
+.confirmed-label{color:#1e476a;align-self:center}
+@media(max-width:480px){.day-detail .time-row{grid-template-columns:4.5rem minmax(0,1fr)}}
+
+.manual-booking{margin-top:14px;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.manual-booking summary{cursor:pointer;font-weight:700}
+.manual-booking label[hidden],.manual-booking [data-manual-error]:empty{display:none}
+
+.appointment-home{margin:5px 0;font-weight:650;overflow-wrap:anywhere}
+.appointment-community,.appointment-status{font-weight:400}
+.slot.consultant-jonathan{background:#fbe3ed;color:#632540;border-left:4px solid #bc5484}
+.slot.consultant-juan{background:#dcf4ef;color:#174e47;border-left:4px solid #26796f}
+
+.slot.confirmed.consultant-jonathan{background:#94345f;color:white;border-left-color:#702043}
+.slot.confirmed.consultant-juan{background:#17675e;color:white;border-left-color:#104942}
+.booking-step-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,245px);gap:20px;align-items:start;margin-top:14px}
+.booking-description p+p{margin-top:12px}
+@media(max-width:640px){.booking-step-layout{grid-template-columns:1fr;gap:0}.booking-description{grid-row:1}}
+
+.booking-payment-note{font-size:.875rem}
+
+.embedded-booking header{display:none}
+.embedded-booking{background:transparent}
+.embedded-booking main.shell{width:100%;padding:0}
+.booking-home .day{border:0;padding:0;margin-top:8px}
+.booking-home .request-list{max-height:36rem;overflow:auto}
+</style></head>
+<body><header><div class="shell mast"><div class="mark" aria-hidden="true">KB</div><div><span>AUSTIN DESIGN STUDIO</span><strong>Appointments</strong></div></div></header>
+<main class="shell"><div id="status" aria-live="polite"></div><div id="app">Loading appointments…</div></main>
+<script>
+const app=document.querySelector('#app');
+const status=document.querySelector('#status');
+const params=new URLSearchParams(location.search);
+const token=params.get('token');
+const overview=params.get('view')==='overview';
+document.body.classList.toggle('embedded-booking',overview || params.get('view')==='studio');
+const names={discovery:'Virtual Discovery',selection:'Virtual Selection',final:'In-Person Final'};
+const steps=Object.keys(names);
+const descriptions={
+  discovery:['This 30-minute virtual appointment on Microsoft Teams is your introduction to the Design Studio process. Meet your design consultant, learn what to expect at each step, and talk through your style, priorities, and questions.','Have any inspiration photos or must-haves handy. You’ll receive your Lookbook so you can browse the options at your own pace before Virtual Selection and save favorites to your wishlist.'],
+  selection:['Set aside 2½ hours for this virtual appointment on Microsoft Teams. Your consultant will review any wishlist you’ve created, help you compare finishes and options, and record your selections.','We encourage you to browse the Lookbook and save favorites before we meet. This gives you more time during the appointment to ask questions and narrow down your choices.'],
+  final:['Meet your consultant at the Design Studio to review the selections you made during Virtual Selection, see available samples in person, and go over any remaining questions. No changes can be made after this appointment is completed.'],
+  homepro:['HomePro will walk you through security, technology, and entertainment options for your new home, including camera prewires, security systems, data and Ethernet wiring, and speakers.','Schedule directly with HomePro. Consultations are available in person, virtually, or virtually in Spanish.']
+};
+const duration={discovery:30,selection:150,final:150};
+const nextType=row=>steps.find(type=>!row.appointments.some(appointment=>appointment.type===type));
+const homeDetails=row=>[row.community,row.address,row.plan && `Plan ${row.plan}`].filter(Boolean).map(h).join(' · ');
+const staff=['Jonathan','Juan'];
+const h=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+const appointmentHome=(row,name)=>`<div class="appointment-home"><div>${[name,row.address,row.plan && `Plan ${row.plan}`].filter(Boolean).map(h).join(' · ')}</div>${row.community?`<div class="appointment-community">${h(row.community)}</div>`:''}</div>`;
+const dateLabel=date=>new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));
+const timeLabel=time=>`${Math.floor(time/60)%12||12}:${String(time%60).padStart(2,'0')} ${time<720?'AM':'PM'}`;
+const datePlus=(date,days)=>new Date(Date.parse(date+'T00:00:00Z')+days*86400000).toISOString().slice(0,10);
+const chicagoDate=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const weekStart=date=>datePlus(date,-((new Date(date+'T00:00:00Z').getUTCDay()+6)%7));
+let selectedDate=chicagoDate(), calendarView='day';
+let customer,studio,inviteLink='';
+function tell(message,error=false){status.innerHTML=message?`<div class="notice ${error?'error':''}">${h(message)}</div>`:'';}
+function api(route,query={},data){
+  const preview=location.pathname.startsWith('/booking-preview/');
+  const url=new URL(preview?'/booking-preview/api/'+route:'/.netlify/functions/studio-booking-api',location.origin);
+  url.search=new URLSearchParams(preview?query:{route,...query});
+  return fetch(url,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'})
+    .then(async response=>{const result=await response.json();if(!response.ok)throw Error(result.error);return result;});
+}
+const linkFor=value=>{const path=location.pathname.startsWith('/booking-preview/')?'/booking-preview/':'/studio-booking/';const url=new URL(path,location.origin);url.searchParams.set('token',value);return url.href;};
+function customerView(){
+  const current=nextType(customer);
+  const grouped=new Map();
+  for (const option of customer.options){
+    if(!grouped.has(option.date))grouped.set(option.date,[]);
+    grouped.get(option.date).push(option);
+  }
+  const scheduled=customer.appointments.map(row=>`<li><strong>${names[row.type]}</strong> · ${dateLabel(row.date)} at ${timeLabel(row.time)} CT · ${h(row.consultant)} · ${row.confirmedAt?'Confirmed':'Requested'}</li>`).join('');
+  app.innerHTML=`<section class="customer-panel"><div class="lead"><h1>${current?'Schedule your studio appointments':customer.appointments.every(row=>row.confirmedAt)?'Studio appointments confirmed':'Appointment times requested'}</h1>
+    <p>Complete your three studio appointments by ${dateLabel(customer.deadline)}.</p></div>
+    <div class="journey" aria-label="Booking progress">${steps.map(step=>{
+      const done=customer.appointments.some(row=>row.type===step);
+      return `<span class="step ${done?'done':''}" ${step===current?'aria-current="step"':''}>${done?'✓ ':''}${names[step]}</span>`;
+    }).join('')}</div>
+    ${scheduled?`<section class="panel"><h2>Studio appointment times</h2><ul class="progress">${scheduled}</ul></section>`:''}
+    <div class="booking-step-layout">
+      <section class="panel">
+      <h2>${current?names[current]:'Book your HomePro appointment'}</h2>
+      ${appointmentHome(customer,customer.name)}
+          ${current?`<p>Choose an available time in Central time.</p>
+          <div class="stack">${[...grouped].map(([date,items])=>`<div><h3>${dateLabel(date)}</h3><div class="time-options">${items.map(item=>`<button type="button" data-book="${item.date}" data-time="${item.time}">${timeLabel(item.time)}</button>`).join('')}</div></div>`).join('')||'<p>No times are available that fit the remaining appointments. Contact the studio for help.</p>'}</div>`
+          :`<div class="row stack-line">${customer.homePro.map(link=>`<a class="button" href="${h(link.url)}" target="_blank" rel="noopener">${h(link.label)}</a>`).join('')}</div>`}
+      </section>
+      <aside class="panel booking-description" aria-labelledby="booking-expect-title">
+        <h2 id="booking-expect-title">What to expect</h2>
+        ${descriptions[current || 'homepro'].map(paragraph=>`<p>${paragraph}</p>`).join('')}
+        ${current==='final'?'<p class="booking-payment-note"><em>Any payment due must be paid at this appointment by online check or debit card. Credit cards, money orders, and paper checks are not accepted.</em></p>':''}
+      </aside>
+    </div>
+  </section>`;
+}
+function calendarDay(day, daily, readOnly=false) {
+  const dayBlock=studio.blocks.find(block=>block.date===day.date && block.consultant==='Studio');
+  const staffing=staff.map(name=>{
+    const block=studio.blocks.find(item=>item.date===day.date && item.consultant===name);
+    return `<label class="staff-check"><input type="checkbox" data-staff="${name}" data-date="${day.date}" data-block-id="${h(block?.id)}" ${block?'':'checked'}>${name}</label>`;
+  }).join('');
+  return `<section class="day ${daily?'day-detail':''}"><div class="day-heading">
+    ${daily?`<h3>${dateLabel(day.date)}</h3>`:`<button data-day="${day.date}" class="day-date">${dateLabel(day.date)}</button>`}
+    ${day.rows.length&&!readOnly?`<button data-day-block="${day.date}" data-block-id="${h(dayBlock?.id)}">${dayBlock?'Reopen day':'Close day'}</button>`:''}</div>
+    ${day.rows.length&&!readOnly?`<div class="staffing" role="group" aria-label="Available consultants for ${dateLabel(day.date)}">${staffing}</div>`:day.rows.length?'':'<p>Appointments are available Monday through Friday.</p>'}
+    ${day.rows.map(group=>`<div class="time-row"><span class="time-label">${timeLabel(group.time)}</span><div class="slot-lanes">
+      ${group.slots.map((slot,index)=>{
+        const title=slot.type?names[slot.type]:group.type==='discovery'?'Discovery':'Selection / Final';
+        if(slot.status==='open'||slot.status==='blocked') {
+          if(readOnly)return `<div class="slot ${slot.status}"><b>${title}</b>${slot.status==='open'?'Open':'Unavailable'}</div>`;
+          const label=slot.status==='open'?'Block slot':'Reopen slot';
+          return `<button class="slot ${slot.status}" data-slot-date="${day.date}" data-time="${group.time}" data-block-id="${h(slot.blockId)}" aria-label="${label}, ${dateLabel(day.date)} at ${timeLabel(group.time)}, slot ${index+1}"><b>${title}</b>${label}</button>`;
+        }
+        if(slot.status==='unavailable') return `<div class="slot unavailable"><b>${title}</b>Unavailable</div>`;
+        const consultantClass=staff.includes(slot.consultant)?` consultant-${slot.consultant.toLowerCase()}`:'';
+        return `<div class="slot ${slot.status}${consultantClass}"><b>${title}</b>
+          ${appointmentHome(slot,slot.customerName)}
+          <div class="appointment-status">${h(slot.consultant)} · ${slot.status==='confirmed'?'Confirmed':'Requested'}${slot.manual?' · Manual':''}</div>
+        </div>`;
+      }).join('')}</div></div>`).join('')}</section>`;
+}
+function manualTimes(type) {
+  const count=(1050-duration[type]-540)/30+1;
+  return '<option value="">Choose a time</option>'+Array.from({length:count},(_,index)=>{
+    const time=540+index*30;
+    const value=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(time%60).padStart(2,'0')}`;
+    return `<option value="${value}">${timeLabel(time)}</option>`;
+  }).join('');
+}
+function manualBookingForm() {
+  const customers=studio.customers.filter(row=>row.token && row.appointments.length<steps.length);
+  return `<details class="manual-booking"><summary>Manually book an appointment</summary>
+    <form data-form="manual" class="stack">
+      <p>Pick a custom time in Central time. The appointment takes up the consultant’s time on the booking calendar.</p>
+      <div class="row">
+        <label>Customer<select name="customer" id="manual-customer"><option value="">One-off appointment</option>
+          ${customers.map(row=>`<option value="${h(row.id)}" data-type="${nextType(row)}">${h(row.name)} · ${names[nextType(row)]}</option>`).join('')}</select></label>
+        <label>Customer name<input name="name" required maxlength="120"></label>
+        <label>Community<input name="community" required maxlength="180"></label><label>Address<input name="address" required maxlength="180"></label><label>Plan<input name="plan" required maxlength="180"></label>
+        <label>Appointment type<select name="type">${steps.map(type=>`<option value="${type}">${names[type]}</option>`).join('')}</select></label>
+        <label>Date<input name="date" type="date" value="${selectedDate}" required></label>
+        <label>Start time<select name="start" required>${manualTimes('discovery')}</select></label>
+        <label>Consultant<select name="consultant">${staff.map(name=>`<option>${name}</option>`).join('')}</select></label>
+        <button class="primary">Save appointment</button>
+      </div>
+      <p class="error" role="alert" data-manual-error></p>
+    </form>
+  </details>`;
+}
+function studioView(){
+  const daily=calendarView==='day';
+  const heading=daily?dateLabel(selectedDate):`Week of ${dateLabel(weekStart(selectedDate))}`;
+  app.innerHTML=`<div class="lead"><h1>Studio booking calendar</h1><p>Test workspace · Central time</p></div>
+  <section class="panel"><div class="between"><h2>${heading}</h2>
+  <div class="row calendar-controls"><button data-calendar-view="day" aria-pressed="${daily}">Day</button><button data-calendar-view="week" aria-pressed="${!daily}">Week</button>
+  <button data-today>Today</button><label>Date<input id="calendar-date" type="date" value="${selectedDate}"></label>
+  <button data-shift="${daily?-1:-7}">Previous ${calendarView}</button><button data-shift="${daily?1:7}">Next ${calendarView}</button></div></div>
+  ${manualBookingForm()}
+  <div class="${daily?'day-calendar':'calendar'}">${(daily?[studio.selectedDay]:studio.calendar).map(day=>calendarDay(day,daily)).join('')}</div></section>
+  <div class="columns"><section class="panel"><h2>Customer booking link</h2><form data-form="invite" class="stack"><label>Customer name<input name="name" required maxlength="120"></label><label>Community<input name="community" required maxlength="180"></label><label>Address<input name="address" required maxlength="180"></label><label>Plan<input name="plan" required maxlength="180"></label><div><button class="primary">Create booking link</button></div></form>
+  ${inviteLink?`<div class="stack"><label>Ready to send<input class="link-field" readonly value="${h(inviteLink)}"></label><div class="row"><button data-copy="${h(inviteLink)}">Copy link</button><a class="button" href="${h(inviteLink)}" target="_blank" rel="noopener">Open customer flow</a></div></div>`:''}</section>
+  </div>
+  <section class="panel"><h2>Customer requests</h2><p>Book the appointment in C3, then confirm it here. Reassigning Selection or Final moves both appointments together when both are booked.</p>
+  <ul class="request-list">${studio.customers.filter(row=>row.token || row.appointments.length).map(row=>`<li><div class="between"><div><strong>${h(row.name)}</strong>${homeDetails(row)?`<p>${homeDetails(row)}</p>`:''}<p>${row.token?`${row.appointments.length} of 3 requested · Due ${dateLabel(datePlus(row.issued,20))}`:'One-off appointment'}</p></div>${row.token?`<button data-copy="${h(linkFor(row.token))}">Copy resume link</button>`:''}</div>
+  ${row.appointments.map(appointment=>`<form data-form="reassign" data-id="${h(row.id)}" data-type="${appointment.type}" class="row stack-line"><span>${names[appointment.type]} · ${dateLabel(appointment.date)} · ${timeLabel(appointment.time)}</span><label>Consultant<select name="consultant">${staff.map(name=>`<option ${name===appointment.consultant?'selected':''}>${name}</option>`).join('')}</select></label><button>Reassign</button>${appointment.confirmedAt?'<strong class="confirmed-label">Confirmed</strong>':`<button type="button" data-confirm="${h(row.id)}" data-type="${appointment.type}">Confirm appointment</button>`}<button type="button" data-cancel="${h(row.id)}" data-type="${appointment.type}" data-date="${appointment.date}" data-time="${appointment.time}" data-appointment-id="${h(appointment.id)}" data-confirmed="${Boolean(appointment.confirmedAt)}">${appointment.confirmedAt?'Cancel appointment':'Reject request'}</button></form>`).join('')}</li>`).join('')||'<li>No customer links created.</li>'}</ul></section>
+  <section class="panel"><h2>HomePro booking links</h2><div class="row stack-line">${studio.homePro.map(link=>`<a class="button" href="${h(link.url)}" target="_blank" rel="noopener">${h(link.label)}</a>`).join('')}</div></section>`;
+}
+function homeView(){
+  const pending=studio.customers.flatMap(customer=>customer.appointments.filter(row=>!row.confirmedAt)
+    .map(row=>({...row,customer})))
+    .sort((a,b)=>a.date.localeCompare(b.date)||a.time-b.time);
+  app.innerHTML=`<div class="columns booking-home">
+    <section class="panel"><h2>Today’s appointments</h2>${calendarDay(studio.selectedDay,true,true)}</section>
+    <section class="panel"><h2>Unconfirmed requests (${pending.length})</h2>
+      <ul class="request-list">${pending.map(row=>`<li><b>${names[row.type]}</b>${appointmentHome(row.customer,row.customer.name)}
+        <div>${dateLabel(row.date)} · ${timeLabel(row.time)} CT · ${h(row.consultant)}</div></li>`).join('')||'<li>No unconfirmed requests.</li>'}</ul>
+    </section></div>`;
+}
+if(overview && window.parent!==window){
+  new ResizeObserver(()=>window.parent.postMessage({type:'studio-booking-overview-height',height:document.querySelector('main').offsetHeight},location.origin))
+    .observe(document.querySelector('main'));
+}
+async function load(){
+  if(token){customer=await api('booking',{token});customerView();}
+  else{
+    if(overview) selectedDate=chicagoDate();
+    studio=await api('studio',{start:weekStart(selectedDate),date:selectedDate});
+    if(overview)homeView();
+    else studioView();
+  }
+}
+document.addEventListener('click',async event=>{
+  const button=event.target.closest('button');
+  if(!button)return;
+  const {book,time,copy,shift,calendarView:view,day,dayBlock,slotDate,blockId,confirm,cancel,type,date,appointmentId,confirmed}=button.dataset;
+  const today=button.hasAttribute('data-today');
+  if(!book&&!copy&&!shift&&!view&&!day&&!today&&!dayBlock&&!slotDate&&!confirm&&!cancel)return;
+  if(cancel && !window.confirm(confirmed==='true' ?
+    'Cancel this appointment in the Studio calendar? If it was booked in C3, cancel it there as well.' :
+    'Reject this request and release the time?'))return;
+  button.disabled=true;
+  try{
+    if(book){
+      customer=await api('booking',{token},{date:book,time:Number(time),type:nextType(customer)});
+      customerView();tell('Time requested.');
+    }else if(copy){
+      await navigator.clipboard.writeText(copy);tell('Booking link copied.');
+    }else if(shift||view||day||today){
+      if(shift) selectedDate=datePlus(selectedDate,Number(shift));
+      if(view) calendarView=view;
+      if(day) {selectedDate=day; calendarView='day';}
+      if(today) {selectedDate=chicagoDate(); calendarView='day';}
+      await load();tell('');
+    }else{
+      const update=cancel?{action:'cancel',id:cancel,type,date,time:Number(time),appointmentId}:confirm?{action:'confirm',id:confirm,type}:blockId?{action:'unblock',id:blockId}:dayBlock?
+        {action:'block',date:dayBlock,consultant:'Studio'}:{action:'block-slot',date:slotDate,time:Number(time)};
+      await api('studio',{},update);await load();tell(cancel?'Appointment removed. Availability updated.':confirm?'Appointment confirmed.':'Availability updated.');
+    }
+  }catch(error){if(book)await load().catch(()=>{});tell(error.message,true);}
+  finally{button.disabled=false;}
+});
+document.addEventListener('change',async event=>{
+  const input=event.target;
+  if(input.id==='calendar-date' && input.value){
+    selectedDate=input.value;
+    await load().then(()=>tell('')).catch(error=>tell(error.message,true));
+    return;
+  }
+  if(input.id==='manual-customer'){
+    for(const name of ['name','community','address','plan','type']){
+      const field=input.form.elements[name];
+      field.disabled=Boolean(input.value);
+      field.closest('label').hidden=field.disabled;
+    }
+    const type=input.selectedOptions[0].dataset.type || input.form.elements.type.value;
+    input.form.elements.start.innerHTML=manualTimes(type);
+    return;
+  }
+  if(input.name==='type' && input.form?.dataset.form==='manual'){
+    input.form.elements.start.innerHTML=manualTimes(input.value);
+    return;
+  }
+  if(!input.dataset.staff)return;
+  input.disabled=true;
+  try{
+    const {staff:consultant,date,blockId}=input.dataset;
+    await api('studio',{},input.checked?{action:'unblock',id:blockId}:{action:'block',date,consultant});
+    await load();tell('Availability updated.');
+  }catch(error){input.checked=!input.checked;tell(error.message,true);}
+  finally{input.disabled=false;}
+});
+document.addEventListener('submit',async event=>{
+  const form=event.target;
+  const action=form.dataset.form;
+  if(!action)return;
+  event.preventDefault();
+  const button=form.querySelector('button');
+  button.disabled=true;
+  try{
+    const result=await api('studio',{}, {action,id:form.dataset.id,type:form.dataset.type,...Object.fromEntries(new FormData(form))});
+    if(result.token)inviteLink=linkFor(result.token);
+    if(action==='manual') {selectedDate=form.elements.date.value;calendarView='day';}
+    await load();tell(action==='invite'?'Booking link created.':action==='manual'?'Manual appointment saved.':'Saved.');
+  }catch(error){
+    const inlineError=form.querySelector('[data-manual-error]');
+    if(inlineError)inlineError.textContent=error.message;
+    else tell(error.message,true);
+  }finally{button.disabled=false;}
+});
+load().catch(error=>{app.innerHTML='';tell(error.message,true);});
+if(overview) setInterval(()=>{if(!document.hidden)load().catch(error=>tell(error.message,true));},60000);
+</script>
+</body></html>
