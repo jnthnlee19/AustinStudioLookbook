@@ -1219,90 +1219,142 @@
       }
     }
   </style>
+
+  <style>
+
+    .hub-mast { background: #222720; border-bottom: 4px solid #ffc527; color: #fff; }
+    .hub-mast-inner {
+      width: min(1180px, calc(100% - 48px));
+      min-height: 84px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .hub-brand { display: flex; align-items: center; gap: 14px; }
+    .hub-brand img { flex: none; }
+    .hub-brand span {
+      display: block;
+      color: #f5e5af;
+      font-size: 12px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .hub-brand h1 { margin: 3px 0 0; color: #fff; font-size: 21px; letter-spacing: 0; }
+    .hub-mast .header-tools { flex: none; }
+    .page-shell { padding-top: 0; }
+    @media (max-width: 560px) {
+      .hub-mast-inner { min-height: 72px; width: calc(100% - 32px); gap: 8px; }
+      .hub-brand { gap: 8px; }
+      .hub-brand img { width: 40px; height: 40px; }
+      .hub-brand span { font-size: 10px; }
+    }
+
+    .hub-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 24px;
+      margin: 0 0 20px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .hub-nav a {
+      padding: 11px 2px 9px;
+      border-bottom: 3px solid transparent;
+      color: var(--navy);
+      text-decoration: none;
+    }
+
+    .hub-nav a:hover,
+    .hub-nav a[aria-current="location"] {
+      border-bottom-color: #ffc527;
+    }
+
+    .hub-nav a[aria-current="location"] { font-weight: 700; }
+    .hub-nav a:focus-visible { outline: 2px solid var(--navy); outline-offset: 3px; }
+    .studio-grid.hub-tabbed { grid-template-columns: minmax(0, 1fr); }
+    .hub-tabbed [data-hub-panel][hidden],
+    .hub-tabbed .right-dashboard-column[hidden] { display: none; }
+    .hub-misc-links { display: grid; gap: 10px; }
+    .hub-home { grid-column: 1 / -1; }
+    .hub-home h2 { margin: 0 0 16px; color: #222720; font-size: 1.5rem; }
+    .hub-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; }
+    .hub-overview-card { padding: 18px 20px; }
+    .hub-overview-card h3 { margin: 0; font-size: 1.05rem; }
+    .hub-overview-card h3 a { color: #222720; text-underline-offset: 4px; }
+    .hub-overview-card p { margin: 8px 0 0; color: var(--muted); line-height: 1.45; }
+    .hub-overview-card > div { margin-top: 12px; font-size: .9rem; }
+    .hub-overview-list { list-style: none; margin: 0; padding: 0; }
+    .hub-overview-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+    .hub-overview-list small { color: var(--muted); text-align: right; }
+  </style>
 </head>
 
 <body>
+  <header class="hub-mast">
+    <div class="hub-mast-inner">
+      <div class="hub-brand">
+        <img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4NCjwhLS0gR2VuZXJhdG9yOiBBZG9iZSBJbGx1c3RyYXRvciAyMS4xLjAsIFNWRyBFeHBvcnQgUGx1Zy1JbiAuIFNWRyBWZXJzaW9uOiA2LjAwIEJ1aWxkIDApICAtLT4NCjxzdmcgdmVyc2lvbj0iMS4xIiBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayIgeD0iMHB4IiB5PSIwcHgiDQoJIHZpZXdCb3g9IjAgMCAzMDAgMzAwIiBzdHlsZT0iZW5hYmxlLWJhY2tncm91bmQ6bmV3IDAgMCAzMDAgMzAwOyIgeG1sOnNwYWNlPSJwcmVzZXJ2ZSI+DQo8c3R5bGUgdHlwZT0idGV4dC9jc3MiPg0KCS5zdDB7ZmlsbDojRkZDNTI3O30NCgkuc3Qxe2ZpbGw6IzIyMjcyMDt9DQo8L3N0eWxlPg0KPGc+DQoJPHJlY3QgY2xhc3M9InN0MCIgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiLz4NCgk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNMjM0LjgsMTA0LjFjLTcuNS04LjMtMTgtMTIuOC0yOS41LTEyLjhjLTE1LjEsMC0yMi44LDYuOC0yNy40LDEyLjNWNjAuMmgtMjkuMnYxNi4yaDcuMnYxMDEuNWgyMXYtMTEuNg0KCQljNS45LDksMTUuNCwxMy43LDI3LjYsMTMuN2MxMi41LDAsMjMuMS00LjQsMzAuNy0xMi44YzcuMi03LjksMTEuMS0xOS4xLDExLjEtMzEuNUMyNDYuMiwxMjMuNCwyNDIuMiwxMTIuMiwyMzQuOCwxMDQuMXoNCgkJIE0yMjQuMiwxMzUuNmMwLDYuNS0yLjMsMTIuNS02LjQsMTdjLTQuNCw0LjktMTAuNSw3LjQtMTcuNiw3LjRjLTExLjEsMC0yMy4xLTcuNi0yMy4xLTI0LjRjMC0xNi44LDExLjktMjQuNCwyMy4xLTI0LjQNCgkJYzcuMSwwLDEzLjEsMi42LDE3LjYsNy40QzIyMS45LDEyMy4xLDIyNC4yLDEyOS4yLDIyNC4yLDEzNS42eiIvPg0KCTxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik0xMzUuNCwxNjAuMmMtNC4zLDAtNy41LTIuMy05LjUtNC42Yy0xLjEtMS4zLTIwLjItMjMuOC0yMC4yLTIzLjhsMzYuNC0zOC41aC0yOC40bC0zMS40LDMzLjhWNjAuM0g1My4ydjE2LjINCgkJaDcuMnYxMDEuNGgyMS45di00MS41bDIzLjgsMjkuMWM3LjUsMTAuMiwxMy4yLDEzLjUsMjMuNSwxMy41YzIuMSwwLDguNi0wLjIsMTEuMy0wLjlsMC40LTAuMXYtMTcuNw0KCQlDMTQxLjQsMTYwLjIsMTM2LjMsMTYwLjIsMTM1LjQsMTYwLjJ6Ii8+DQoJPHBvbHlnb24gY2xhc3M9InN0MSIgcG9pbnRzPSI4OC40LDE5NSA4OC40LDIxMi4yIDY5LjYsMjEyLjIgNjkuNiwxOTUgNjAuNSwxOTUgNjAuNSwyMzguMSA2OS42LDIzOC4xIDY5LjYsMjIwLjkgODguNCwyMjAuOSANCgkJODguNCwyMzguMSA5Ny42LDIzOC4xIDk3LjYsMTk1IAkiLz4NCgk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNMTI2LjUsMTk0LjVjLTEyLjEsMC0yMiw5LjktMjIsMjIuMWMwLDEyLjIsOS45LDIyLjEsMjIsMjIuMWMxMi4yLDAsMjItOS45LDIyLTIyLjENCgkJQzE0OC42LDIwNC40LDEzOC43LDE5NC41LDEyNi41LDE5NC41eiBNMTM5LjUsMjE2LjVjMCw3LjItNS44LDEzLTEyLjksMTNjLTcuMSwwLTEyLjktNS44LTEyLjktMTNjMC03LjIsNS44LTEzLDEyLjktMTMNCgkJQzEzMy43LDIwMy41LDEzOS41LDIwOS40LDEzOS41LDIxNi41eiIvPg0KCTxwb2x5Z29uIGNsYXNzPSJzdDEiIHBvaW50cz0iMTkxLjIsMTk1IDE3Ny44LDIxMy43IDE2NSwxOTUgMTU1LjgsMTk1IDE1NS44LDIzOC4xIDE2NSwyMzguMSAxNjUsMjExLjEgMTc3LjgsMjI5LjcgMTkwLjcsMjExIA0KCQkxOTAuNywyMzguMSAxOTkuOSwyMzguMSAxOTkuOSwxOTUgCSIvPg0KCTxwb2x5Z29uIGNsYXNzPSJzdDEiIHBvaW50cz0iMjQxLjUsMjAzLjcgMjQxLjUsMTk1IDIwOS44LDE5NSAyMDkuOCwyMzguMSAyNDEuNSwyMzguMSAyNDEuNSwyMjkuNSAyMTguOSwyMjkuNSAyMTguOSwyMjAuOSANCgkJMjM1LjksMjIwLjkgMjM1LjksMjEyLjIgMjE4LjksMjEyLjIgMjE4LjksMjAzLjcgCSIvPg0KPC9nPg0KPC9zdmc+DQo=" width="48" height="48" alt="KB Home">
+        <div>
+          <span>Austin Design Studio</span>
+          <h1>Studio Hub</h1>
+        </div>
+      </div>
+    </div>
+  </header>
+
   <div class="page-shell">
     <main class="dashboard">
 
       <!-- =========================
            PAGE HEADER
            ========================= -->
-      <header class="header">
-        <div class="brand-block">
-          <div class="eyebrow">KB Home • Austin Design Studio</div>
-          <h1>Austin Design Studio</h1>
-          <div class="subheading">
-            Studio management hub for Lookbooks, Plot Maps, and resources.
-          </div>
-        </div>
 
-        <div class="header-tools">
-          <div class="status-pill">
-            <span class="status-dot"></span>
-            Studio Hub
-          </div>
 
-          <div class="quick-links" id="quickLinks">
-            <button
-              class="quick-links-toggle"
-              id="quickLinksToggle"
-              type="button"
-              aria-haspopup="true"
-              aria-expanded="false"
-              onclick="toggleQuickLinks(event)"
-            >
-              Quick Links
-              <span class="quick-links-chevron">▾</span>
-            </button>
+      <nav class="hub-nav" aria-label="Studio Hub">
+        <a href="#hub-home" data-hub-tab>Home</a>
+        <a href="#hub-lookbook" data-hub-tab>Lookbook</a>
+        <a href="#hub-previews" data-hub-tab>Previews</a>
+        <a href="#hub-plot-maps" data-hub-tab>Plot Map</a>
+        <a href="https://austin-studio-hub-tools.c4xcmq4x67.chatgpt.site/#brick" target="_blank" rel="noopener">Brick Log</a>
+        <a href="https://austin-studio-hub-tools.c4xcmq4x67.chatgpt.site/#scorecard" target="_blank" rel="noopener">Scorecard</a>
+        <a href="#hub-misc" data-hub-tab>Misc</a>
+      </nav>
 
-            <div class="quick-links-menu" id="quickLinksMenu">
-              <div class="quick-links-menu-label">Studio Tools</div>
-
-              <a class="quick-link-item" href="https://kbplanogram.netlify.app/" target="_blank" rel="noopener">
-                <span>Plan-o-Gram</span>
-                <span class="quick-link-arrow">↗</span>
-              </a>
-
-              <a class="quick-link-item" href="/preview-signin.html" target="_blank" rel="noopener">
-                <span>Preview Sign-In</span>
-                <span class="quick-link-arrow">↗</span>
-              </a>
-
-              <a class="quick-link-item" href="/sidinglookbook.html" target="_blank" rel="noopener">
-                <span>All Siding Exteriors</span>
-                <span class="quick-link-arrow">↗</span>
-              </a>
-
-              <a class="quick-link-item" href="/Paint-Schemes.html" target="_blank" rel="noopener">
-                <span>Paint Schemes</span>
-                <span class="quick-link-arrow">↗</span>
-              </a>
-
-              <a class="quick-link-item" href="/exterior-colors/" target="_blank" rel="noopener">
-                <span>Exterior Color Studio</span>
-                <span class="quick-link-arrow">↗</span>
-              </a>
-              
-              <a class="quick-link-item" href="/visual-guid-builder.html" target="_blank" rel="noopener">
-                <span>Visual Guide</span>
-                <span class="quick-link-arrow">↗</span>
-              </a>
-
-              <!-- Add future links by copying one .quick-link-item block above. -->
-            </div>
-          </div>
-        </div>
-      </header>
 
 
       <!-- =========================
            THREE-COLUMN STUDIO HUB
            ========================= -->
       <div class="studio-grid">
+        <section class="hub-home" id="hub-home" data-hub-panel>
+          <h2>Studio overview</h2>
+          <div class="hub-overview">
+            <article class="hub-column hub-overview-card">
+              <h3><a href="#hub-lookbook">Recent Lookbooks</a></h3>
+              <p>Active Lookbooks updated in the past 3 days.</p>
+              <div id="recentLookbooks">Loading recent Lookbooks…</div>
+            </article>
+            <article class="hub-column hub-overview-card">
+              <h3><a href="#hub-previews">Untracked Preview sign-ins</a></h3>
+              <p>Newest sign-ins awaiting tracking.</p>
+              <div id="untrackedPreviews">Loading Preview sign-ins…</div>
+            </article>
+            <article class="hub-column hub-overview-card">
+              <h3><a href="https://austin-studio-hub-tools.c4xcmq4x67.chatgpt.site/#brick" target="_blank" rel="noopener">Addresses missing brick</a></h3>
+              <p>Find addresses awaiting a brick selection.</p>
+            </article>
+            <article class="hub-column hub-overview-card">
+              <h3><a href="https://austin-studio-hub-tools.c4xcmq4x67.chatgpt.site/#scorecard" target="_blank" rel="noopener">Current-quarter Scorecard</a></h3>
+              <p>View current-quarter consultant scores and Studio Totals.</p>
+            </article>
+          </div>
+        </section>
+
 
         <!-- LOOKBOOKS -->
-        <section class="hub-column lookbooks-column">
+        <section class="hub-column lookbooks-column" id="hub-lookbook" data-hub-panel>
 
           <div class="hub-column-header">
             <h2>Lookbooks</h2>
@@ -1397,7 +1449,7 @@
         <div class="right-dashboard-column">
 
           <!-- PLOT MAPS -->
-          <section class="hub-column plots-column">
+          <section class="hub-column plots-column" id="hub-plot-maps" data-hub-panel>
 
             <div class="hub-column-header">
               <h2>Plot Maps</h2>
@@ -1480,7 +1532,7 @@
 
 
           <!-- PREVIEW EVENT SIGN-INS -->
-          <section class="preview-signins">
+          <section class="preview-signins" id="hub-previews" data-hub-panel>
 
             <div class="preview-signins-header">
               <div>
@@ -1489,6 +1541,10 @@
               </div>
 
               <div class="preview-signins-actions">
+                <a class="quick-link-item" href="/preview-signin.html" target="_blank" rel="noopener">
+                <span>Preview Sign-In</span>
+                <span class="quick-link-arrow">↗</span>
+              </a>
                 <button type="button" onclick="loadPreviewSignins()">
                   Refresh
                 </button>
@@ -1560,6 +1616,32 @@
 
         </div>
 
+
+        <section class="hub-column" id="hub-misc" data-hub-panel>
+          <div class="hub-column-header"><h2>Misc</h2></div>
+          <div class="hub-column-body hub-misc-links">
+            <a class="quick-link-item" href="https://kbplanogram.netlify.app/" target="_blank" rel="noopener">
+                <span>Plan-o-Gram</span>
+                <span class="quick-link-arrow">↗</span>
+              </a>
+            <a class="quick-link-item" href="/sidinglookbook.html" target="_blank" rel="noopener">
+                <span>All Siding Exteriors</span>
+                <span class="quick-link-arrow">↗</span>
+              </a>
+            <a class="quick-link-item" href="/Paint-Schemes.html" target="_blank" rel="noopener">
+                <span>Paint Schemes</span>
+                <span class="quick-link-arrow">↗</span>
+              </a>
+            <a class="quick-link-item" href="/exterior-colors/" target="_blank" rel="noopener">
+                <span>Exterior Color Studio</span>
+                <span class="quick-link-arrow">↗</span>
+              </a>
+            <a class="quick-link-item" href="/visual-guid-builder.html" target="_blank" rel="noopener">
+                <span>Visual Guide</span>
+                <span class="quick-link-arrow">↗</span>
+              </a>
+          </div>
+        </section>
       </div>
 
 
@@ -1573,77 +1655,6 @@
 
 
   <script>
-
-    /* =====================================================
-       QUICK LINKS DROPDOWN
-       ===================================================== */
-    function toggleQuickLinks(event) {
-      event.stopPropagation();
-
-      const dropdown =
-        document.getElementById("quickLinks");
-
-      const button =
-        document.getElementById("quickLinksToggle");
-
-      if (!dropdown || !button) {
-        return;
-      }
-
-      const isOpen =
-        dropdown.classList.toggle("open");
-
-      button.setAttribute(
-        "aria-expanded",
-        String(isOpen)
-      );
-    }
-
-    document.addEventListener("click", function(event) {
-      const dropdown =
-        document.getElementById("quickLinks");
-
-      const button =
-        document.getElementById("quickLinksToggle");
-
-      if (
-        dropdown &&
-        !dropdown.contains(event.target)
-      ) {
-        dropdown.classList.remove("open");
-
-        if (button) {
-          button.setAttribute(
-            "aria-expanded",
-            "false"
-          );
-        }
-      }
-    });
-
-    document.addEventListener("keydown", function(event) {
-      if (event.key !== "Escape") {
-        return;
-      }
-
-      const dropdown =
-        document.getElementById("quickLinks");
-
-      const button =
-        document.getElementById("quickLinksToggle");
-
-      if (dropdown) {
-        dropdown.classList.remove("open");
-      }
-
-      if (button) {
-        button.setAttribute(
-          "aria-expanded",
-          "false"
-        );
-      }
-    });
-
 
     /* =====================================================
        EXCEL UPLOAD
@@ -1788,6 +1799,7 @@
 
 
         renderLookbooks();
+        renderRecentLookbooks();
 
 
       } catch (error) {
@@ -2721,6 +2733,7 @@
         renderPreviewSignins();
 
 
+
       } catch (error) {
 
         console.error(
@@ -2822,6 +2835,7 @@
 
 
     function renderPreviewSignins() {
+      renderUntrackedPreviews();
 
       const list =
         document.getElementById(
@@ -3241,5 +3255,88 @@
     </div>
   </div>
 
+
+  <script>
+    (() => {
+      const grid = document.querySelector(".studio-grid");
+      const rightColumn = grid.querySelector(".right-dashboard-column");
+      const tabs = [...document.querySelectorAll("[data-hub-tab]")];
+      const panels = [...grid.querySelectorAll("[data-hub-panel]")];
+
+      function showHubSection() {
+        const hash = window.location.hash;
+        const active = tabs.find(tab => tab.hash === hash) || tabs[0];
+        const panelId = active.hash.slice(1);
+
+        grid.classList.add("hub-tabbed");
+        for (const panel of panels) panel.hidden = panel.id !== panelId;
+        rightColumn.hidden = !panels.some(panel => !panel.hidden && rightColumn.contains(panel));
+
+        for (const tab of tabs) {
+          if (tab === active) tab.setAttribute("aria-current", "location");
+          else tab.removeAttribute("aria-current");
+        }
+      }
+
+      window.addEventListener("hashchange", showHubSection);
+      showHubSection();
+    })();
+  </script>
+  <script>
+    function overviewList(elementId, entries, empty) {
+      const container = document.getElementById(elementId);
+      if (!entries.length) {
+        container.textContent = empty;
+        return;
+      }
+      const list = document.createElement("ul");
+      list.className = "hub-overview-list";
+      for (const {label,meta,href,onClick} of entries) {
+        const row = document.createElement("li");
+        const name = document.createElement(href ? "a" : onClick ? "button" : "span");
+        name.textContent = label;
+        if (href) {
+          name.href = href;
+          name.target = "_blank";
+          name.rel = "noopener";
+        } else if (onClick) {
+          name.type = "button";
+          name.className = "view-details-btn";
+          name.addEventListener("click",onClick);
+        }
+        const detail = document.createElement("small");
+        detail.textContent = meta || "";
+        row.append(name,detail);
+        list.append(row);
+      }
+      container.replaceChildren(list);
+    }
+
+    function renderRecentLookbooks() {
+      const updated = item => Date.parse(item.updatedAt || item.createdAt);
+      const cutoff = Date.now() - 3 * 86400000;
+      const recent = lookbooks.filter(item => item.active !== false && updated(item) >= cutoff)
+        .sort((a,b) => updated(b) - updated(a)).slice(0,8);
+      overviewList("recentLookbooks",recent.map(item => {
+        let href;
+        try {
+          const url = new URL(item.url,location.href);
+          if (item.url && ["http:","https:"].includes(url.protocol)) href = url.href;
+        } catch {}
+        return {label:item.name || "Untitled Lookbook",meta:formatDate(item.updatedAt || item.createdAt),href};
+      }),"No active Lookbooks were updated in the past 3 days.");
+    }
+
+    function renderUntrackedPreviews() {
+      const pending = previewSignins.filter(item => !item.eventTracked)
+        .sort((a,b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0,10);
+      overviewList("untrackedPreviews",pending.map(item => ({
+        label:item.name || "Preview guest",
+        meta:[item.community,formatPreviewDate(item.createdAt)].filter(Boolean).join(" · "),
+        onClick:item.id ? () => openPreviewDetails(item.id) : undefined
+      })),"No untracked Preview Event sign-ins.");
+    }
+
+  </script>
 </body>
 </html>
