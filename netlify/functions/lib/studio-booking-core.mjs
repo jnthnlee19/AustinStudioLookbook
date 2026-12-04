@@ -28,6 +28,7 @@ export function handleBooking(state,path,method,url,input,commit) {
   if (path === '/api/booking') {
     const customer = state.customers.find(row=>row.token===token);
     if (!customer) throw fail('This booking link could not be found.',404);
+    if (customer.archivedAt) throw fail('This booking link is paused. Contact the Design Studio if you need to schedule an appointment.',410);
     if (method==='GET') return customerData(customer,state);
     const next=structuredClone(state);
     const record=next.customers.find(row=>row.id===customer.id);
@@ -92,7 +93,7 @@ export function handleBooking(state,path,method,url,input,commit) {
       }
       let customer;
       if (input.customer) {
-        customer=next.customers.find(row=>row.id===input.customer && row.token);
+        customer=next.customers.find(row=>row.id===input.customer && row.token && !row.archivedAt);
         if (!customer || customer.appointments.length>=steps.length) throw fail('Choose a customer with a remaining appointment.');
       } else {
         const name=String(input.name ?? '').trim();
@@ -125,6 +126,14 @@ export function handleBooking(state,path,method,url,input,commit) {
       if (!appointment) throw fail('This appointment has already changed. Refresh and try again.',409);
       customer.appointments=customer.appointments.filter(row=>row!==appointment);
       (customer.cancelledAppointments ??= []).push({...appointment,cancelledAt:new Date().toISOString()});
+      break;
+    }
+    case 'archive-customer':
+    case 'restore-customer': {
+      const customer=next.customers.find(row=>row.id===input.id);
+      if (!customer) throw fail('Customer not found.',404);
+      if (input.action==='archive-customer') customer.archivedAt ??= new Date().toISOString();
+      else delete customer.archivedAt;
       break;
     }
     case 'confirm': {
