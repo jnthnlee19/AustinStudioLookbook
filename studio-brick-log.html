@@ -238,7 +238,7 @@ async function reviewAddresses(form) {
 function sendBrickSummary() {
   if (window.parent === window) return;
   const rows = state.homes.filter(home => !home.hidden && !String(home.Brick ?? '').trim());
-  const addresses = rows.slice(0,10).map(({address,community}) => ({address,community}));
+  const addresses = rows.slice(0,10).map(({id,address,community}) => ({id,address,community}));
   window.parent.postMessage({type:'studio-brick-summary',count:rows.length,addresses},location.origin);
 }
 
@@ -304,5 +304,13 @@ document.addEventListener('submit',async event => {
 });
 window.addEventListener('hashchange',() => {tell('');render();});
 tell('Loading Brick Log…');
-loadState().then(() => {tell('');render();sendBrickSummary();}).catch(error => tell(error.message,true));
+loadState().then(() => {
+  tell('');
+  render();
+  sendBrickSummary();
+  const editId = new URLSearchParams(location.search).get('edit');
+  if (!editId) return;
+  if (state.homes.some(home => home.id === editId && !home.hidden)) homeEditor(editId);
+  else tell('That address is no longer available in Brick Log.',true);
+}).catch(error => tell(error.message,true));
 </script></body></html>
