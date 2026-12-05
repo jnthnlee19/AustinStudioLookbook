@@ -53,6 +53,7 @@ const status = document.querySelector('#status');
 const dialog = document.querySelector('#dialog');
 const dialogContent = document.querySelector('#dialog-content');
 const types = ['Design Experience', 'Move-in'];
+const moveIn = types[1];
 const responseRate = 'Response Rate';
 const calendarStarts = {
   'Design Experience': 10,
@@ -140,7 +141,8 @@ function studioToday() {
 }
 
 function selectedReportingYear() {
-  return filters.reportYear || reportingPeriod({date:studioToday()}, types[0]).year;
+  const calendar = filters.survey === moveIn ? moveIn : types[0];
+  return filters.reportYear || reportingPeriod({date:studioToday()}, calendar).year;
 }
 
 function measures(rows, calendar, withGoals = false) {
@@ -179,12 +181,12 @@ function bonusProgress(rows, calendar) {
   return {tier, value, message};
 }
 
-function bonusMetric(rows, calendar, name) {
+function bonusMetric(rows, calendar, name, year) {
   const progress = bonusProgress(rows,calendar);
   if (!progress) return '—';
   const {tier,value,message} = progress;
   const css = tier.toLowerCase().replace(' ','-');
-  const score = name == null ? pretty(value) : action(pretty(value),'snapshot-consultant','link',name + '\n' + calendar);
+  const score = name == null ? pretty(value) : action(pretty(value),'snapshot-consultant','link',JSON.stringify([name, calendar, year]));
   return `<span class="goal-metric goal-${css}">${score}<small>${tier}</small></span>
     <button type="button" class="goal-info interactive" title="${escapeHTML(message)}" aria-label="${escapeHTML(message)}" data-action="goal-info" data-id="${escapeHTML(message)}">i</button>`;
 }
@@ -201,8 +203,8 @@ function snapshotTables(data, year, validDates, format) {
   const custom = filters.report === 'custom';
   const customRows = custom && validDates
     ? annual.map(rows => rows.filter(row => row.reportDate >= filters.from && row.reportDate <= filters.to)) : [];
-  const names = unique([...annual, ...customRows].flat().map(row => row.consultant));
-  function block(label, groups, captions = []) {
+  function block(label, groups, captions = [], years = data.map(() => year)) {
+    const names = unique([...annual, ...groups].flat().map(row => row.consultant));
     const headers = ['Consultant', ...data.map(({calendar}, index) =>
       `${calendar}${captions[index] ? `<small>${captions[index]}</small>` : ''}`)];
     const byConsultant = groups.map(rows => {
@@ -216,13 +218,17 @@ function snapshotTables(data, year, validDates, format) {
     const rows = names.map(name => tr([escapeHTML(name), ...data.map(({calendar}, index) => {
       const entries = byConsultant[index].get(name);
       if (!entries?.length) return '—';
-      return bonusMetric(entries,calendar,name);
+      return bonusMetric(entries,calendar,name,years[index]);
     })]));
     const footer = tr(['Studio Total', ...data.map(({calendar}, index) => bonusMetric(groups[index],calendar))]);
     return `<section class="panel snapshot-quarter"><h3>${label}</h3>${table(headers, rows, footer)}</section>`;
   }
   function quarterBlock(number) {
-    const periods = data.map(({active}) => current ? {year,quarter:active.year === year ? active.quarter : null} : {year,quarter:number});
+    const periods = data.map(({calendar,active}) => {
+      if (!current) return {year,quarter:number};
+      if (calendar === moveIn && !filters.reportYear) return active;
+      return {year,quarter:active.year === year ? active.quarter : null};
+    });
     const captions = data.map(({calendar}, index) => {
       const period = periods[index];
       if (!period.quarter) return 'No active quarter';
@@ -231,9 +237,11 @@ function snapshotTables(data, year, validDates, format) {
       const {start,end} = override?.start ? override : defaultQuarter(period.year,calendar,q);
       return `Q${period.quarter} FY${period.year} · ${format(start)} – ${format(end)}`;
     });
-    const groups = annual.map((rows,index) => rows.filter(row =>
-      periods[index].quarter != null && row.quarter === periods[index].quarter));
-    return block(current ? 'Current quarter' : `Q${number}`, groups, captions);
+    const groups = data.map(({all},index) => {
+      const period = periods[index];
+      return all.filter(row => period.quarter != null && row.year === period.year && row.quarter === period.quarter);
+    });
+    return block(current ? 'Current quarter' : `Q${number}`, groups, captions, periods.map(period => period.year));
   }
   let sections = '';
   if (filters.report === 'all-quarters') sections = [1,2,3,4].map(quarterBlock).join('');
@@ -376,10 +384,9 @@ function render() {
   view.innerHTML = ({ scorecard, admin })[route]();
 }
 
-function consultant(name, sort = 'new', calendar = filters.survey) {
+function consultant(name, sort = 'new', calendar = filters.survey, year = selectedReportingYear()) {
   const response = calendar === responseRate;
   const type = response ? types[0] : calendar;
-  const year = selectedReportingYear();
   const rows = state.surveys.filter(row => {
     if (row.consultant !== name || row.type !== type) return false;
     const date = response ? responseReportingDate(row.date) : row.date;
@@ -397,7 +404,7 @@ function consultant(name, sort = 'new', calendar = filters.survey) {
     }
     return b.date.localeCompare(a.date);
   });
-  openDialog(name,`<p>${calendar} · FY${year}</p><div class="stack" data-consultant="${escapeHTML(name)}" data-calendar="${calendar}">${select('survey-sort','Sort by',[['new','Newest date'],['pending','Awaiting survey first'],['old','Oldest date'],['high','Highest score'],['low','Lowest score']],sort)}
+  openDialog(name,`<p>${calendar} · FY${year}</p><div class="stack" data-consultant="${escapeHTML(name)}" data-calendar="${calendar}" data-year="${year}">${select('survey-sort','Sort by',[['new','Newest date'],['pending','Awaiting survey first'],['old','Oldest date'],['high','Highest score'],['low','Lowest score']],sort)}
   ${table(response ? ['Appointment date','Reporting month','Address','Response'] : ['Date','Address','Score',''],rows.map(row => {
     const awaiting = row.score == null && (!response || row.eligible);
     const status = row.score == null ? 'Awaiting survey' : pretty(Math.floor(row.score / 10000));
@@ -419,11 +426,12 @@ function scoreEditor(id) {
   const score = row.score == null ? '' : String(row.score / 1000000);
   const sort = document.querySelector('#survey-sort')?.value || 'new';
   const calendar = row.type;
+  const year = dialogContent.querySelector('[data-consultant]')?.dataset.year || selectedReportingYear();
   openDialog(row.score == null ? 'Add Score' : 'Edit Score', `<p>${escapeHTML(row.consultant)} · ${escapeHTML(row.address)} · ${row.date}</p>
-    <form id="score-form" class="stack" data-id="${escapeHTML(id)}" data-sort="${sort}" data-calendar="${calendar}">
+    <form id="score-form" class="stack" data-id="${escapeHTML(id)}" data-sort="${sort}" data-calendar="${calendar}" data-year="${year}">
     <label>Score (%)<input name="score" type="text" inputmode="decimal" value="${escapeHTML(score)}" placeholder="95.25" required></label>
     ${row.type === types[0] ? `<label><span><input type="checkbox" name="eligible" ${row.eligible ? 'checked' : ''}> Eligible for Response Rate</span></label>` : ''}
-    <div class="actions"><button class="primary">Save Score</button><button type="button" data-action="consultant" data-id="${escapeHTML(row.consultant)}" data-calendar="${calendar}" ${filters.survey === 'Needs Score' ? 'hidden' : ''}>Back to surveys</button></div><p class="error" role="alert"></p></form>`);
+    <div class="actions"><button class="primary">Save Score</button><button type="button" data-action="consultant" data-id="${escapeHTML(row.consultant)}" data-calendar="${calendar}" data-year="${year}" ${filters.survey === 'Needs Score' ? 'hidden' : ''}>Back to surveys</button></div><p class="error" role="alert"></p></form>`);
 }
 
 function updateScore(form) {
@@ -630,8 +638,8 @@ document.addEventListener('change', event => {
     document.querySelector('#import-preview').replaceChildren();
   }
   if (id === 'survey-sort') {
-    const {consultant:name,calendar} = event.target.closest('[data-consultant]').dataset;
-    return consultant(name,value,calendar);
+    const {consultant:name,calendar,year} = event.target.closest('[data-consultant]').dataset;
+    return consultant(name,value,calendar,year);
   }
   if (id === 'admin-year') {
     if (/^\d{4}$/.test(value) && Number(value) >= 1900) filters.year = value;
@@ -678,10 +686,10 @@ document.addEventListener('click', async event => {
   if (name === 'survey-score') return scoreEditor(id);
   if (name === 'goal-info') return openDialog('Progress to Max', `<p>${escapeHTML(id)}</p>`);
   if (name === 'snapshot-consultant') {
-    const index = id.lastIndexOf('\n');
-    return consultant(id.slice(0,index),'new',id.slice(index+1));
+    const [consultantName, calendar, year] = JSON.parse(id);
+    return consultant(consultantName,'new',calendar,year);
   }
-  if (name === 'consultant') return consultant(id, 'new', button.dataset.calendar || filters.survey);
+  if (name === 'consultant') return consultant(id, 'new', button.dataset.calendar || filters.survey, button.dataset.year);
   if (name === 'home') return homeEditor(id);
   if (name === 'material' || name === 'new-material') return materialEditor(id);
   if (name === 'import-surveys' || name === 'import-homes') return importDialog(name.slice(7), id);
@@ -718,7 +726,7 @@ document.addEventListener('submit', async event => {
     render();
     if (form.id === 'score-form' && filters.survey !== 'Needs Score') {
       const row = state.surveys.find(item => item.id === form.dataset.id);
-      consultant(row.consultant, form.dataset.sort, form.dataset.calendar);
+      consultant(row.consultant, form.dataset.sort, form.dataset.calendar, form.dataset.year);
     } else if (dialog.open) dialog.close();
   } catch (error) {
     if (errorNode) errorNode.textContent = error.message;
