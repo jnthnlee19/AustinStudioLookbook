@@ -140,7 +140,24 @@ function studioToday() {
   return new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Chicago', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date());
 }
 
+function moveInOpeningPeriod(today = studioToday()) {
+  const active = reportingPeriod({date:today}, moveIn);
+  const year = filters.reportYear || active.year;
+  let latest;
+  for (const row of state.surveys) {
+    if (row.type !== moveIn) continue;
+    const period = reportingPeriod(row);
+    if (!period.quarter || (filters.reportYear && period.year !== year)) continue;
+    if (period.year === year && active.year === year && period.quarter === active.quarter) return null;
+    if (row.date <= today && (!latest || row.date > latest.date)) latest = {...period, date:row.date};
+  }
+  return latest || null;
+}
+
 function selectedReportingYear() {
+  if (filters.survey === moveIn && filters.report === 'latest-move-in') {
+    return moveInOpeningPeriod()?.year || filters.reportYear || reportingPeriod({date:studioToday()}, moveIn).year;
+  }
   const calendar = filters.survey === moveIn ? moveIn : types[0];
   return filters.reportYear || reportingPeriod({date:studioToday()}, calendar).year;
 }
@@ -285,6 +302,7 @@ function scorecard() {
     return {calendar, all, active:reportingPeriod({date:today},calendar)};
   });
   const selected = snapshot ? data : data.filter(item => item.calendar === filters.survey);
+  const latestMoveIn = filters.survey === moveIn && filters.report === 'latest-move-in' ? moveInOpeningPeriod(today) : null;
   const year = selectedReportingYear();
   const years = unique(['2026','2027',year,...data.map(item => item.active.year),...Object.keys(state.quarters),
     ...data.flatMap(item => item.all.map(row => row.year))]);
@@ -292,20 +310,22 @@ function scorecard() {
   const validDates = filters.from && filters.to && filters.from <= filters.to;
   const format = date => new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(date));
   const title = {
+    'latest-move-in': latestMoveIn ? `Q${latestMoveIn.quarter} FY${year} · Latest quarter with records` : `FY${year} · Current quarter`,
     current:`FY${year} · Current quarter`, quarter:`Q${filters.quarter} FY${year}`,
     yearly:`FY${year}`, 'all-quarters':`FY${year} · All quarters`, custom:validDates ? `FY${year} · ${format(filters.from)} – ${format(filters.to)}` : `FY${year} · Custom date range`
   }[filters.report];
   const yearTabs = years.map(value => `<button type="button" class="${value === year ? 'primary' : ''}" aria-pressed="${value === year}" data-action="report-year" data-id="${escapeHTML(value)}">${escapeHTML(value)}</button>`).join('');
-  const periodFilters = select('report','Reporting period',[['current','Current quarter'],['quarter','Select a quarter'],...(snapshot ? [['all-quarters','All quarters']] : []),['yearly','Full year'],['custom','Custom dates']],filters.report)
+  const periodFilters = select('report','Reporting period',[['current','Current quarter'],...(latestMoveIn ? [['latest-move-in','Latest quarter with records']] : []),['quarter','Select a quarter'],...(snapshot ? [['all-quarters','All quarters']] : []),['yearly','Full year'],['custom','Custom dates']],filters.report === 'latest-move-in' && !latestMoveIn ? 'current' : filters.report)
     + (filters.report === 'quarter' ? select('quarter','Quarter',[[1,'Q1'],[2,'Q2'],[3,'Q3'],[4,'Q4']],filters.quarter) : '')
     + (custom ? `<label>From<input id="from" type="date" value="${escapeHTML(filters.from)}"></label><label>Through<input id="to" type="date" value="${escapeHTML(filters.to)}"></label>` : '');
   const sections = snapshot ? snapshotTables(data,year,validDates,format) : selected.map(({calendar, all, active}) => {
     const fiscalYear = year;
     const annual = all.filter(row => row.year === fiscalYear);
-    const quarter = filters.report === 'current' ? (active.year === year ? active.quarter : null) : Number(filters.quarter);
+    const activeQuarter = active.year === year ? active.quarter : null;
+    const quarter = filters.report === 'quarter' ? Number(filters.quarter) : latestMoveIn?.quarter ?? activeQuarter;
     let rows = annual;
     let dates = '';
-    if (filters.report === 'current' || filters.report === 'quarter') {
+    if (['current','quarter','latest-move-in'].includes(filters.report)) {
       rows = quarter == null ? [] : annual.filter(row => row.quarter === quarter);
       if (quarter == null) dates = 'No active quarter';
       else {
@@ -331,6 +351,7 @@ function scorecard() {
     const yearly = snapshot || custom || filters.report === 'yearly' ? '' :
       `<section class="panel"><h2>Yearly totals</h2>${table(['Period', ...tags], [], tr([`FY${fiscalYear}`, ...measures(annual,calendar,true)]), false)}</section>`;
     return `<section class="panel"><h2>${calendar}</h2>${dates ? `<p>${dates}</p>` : ''}
+      ${latestMoveIn ? '<p>The current quarter has no Move-in records. Showing the latest populated quarter in this view.</p>' : ''}
       ${table(['Consultant', ...tags], consultantRows, footer)}</section>${yearly}`;
   }).join('');
   const canImport = types.includes(filters.survey);
@@ -677,6 +698,10 @@ document.addEventListener('click', async event => {
     return;
   }
   if (name === 'survey-view' && ['Snapshot', ...calendars, 'Needs Score'].includes(id)) {
+    if (filters.survey === moveIn && id !== moveIn && filters.report === 'latest-move-in') filters.report = 'current';
+    if (filters.survey !== moveIn && id === moveIn && filters.report === 'current' && moveInOpeningPeriod()) {
+      filters.report = 'latest-move-in';
+    }
     filters.survey = id;
     if (calendars.includes(id) && filters.report === 'all-quarters') filters.report = 'yearly';
     render();
