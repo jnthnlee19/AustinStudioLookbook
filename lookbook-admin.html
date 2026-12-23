@@ -2749,6 +2749,7 @@
         };
       }
       function openStep(step, queue, seen, draft) {
+        if (!priceSheet) $("tier").value = step.upgrade ? "Upgrade" : "Included";
         viewing = {
           kind: db.groups.includes(step.id) ? "group" : "option",
           id: step.id,
