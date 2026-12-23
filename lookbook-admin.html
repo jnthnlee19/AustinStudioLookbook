@@ -325,6 +325,18 @@
         onclick="document.getElementById('import').click()"
       >
         Import Excel / CSV</button
+      ><button
+        id="loadPrice"
+        title="Use worksheet prices in this tab only"
+        onclick="$('priceFile').click()"
+      >
+        Preview prices</button
+      ><input
+        hidden
+        type="file"
+        id="priceFile"
+        accept=".xls,.xlsx,.csv"
+      /><button hidden id="clearPrice">Clear prices</button
       ><button onclick="newGroup()">＋ Group</button
       ><button id="assignRooms" onclick="roomDialog([...selected])">
         Assign rooms</button
@@ -604,7 +616,12 @@
               roomsFor(i).some((r) => filter === "r:" + r)),
         );
         const order = new Map([...db.groups, null].map((g, n) => [g, n]));
-        visible.sort((a, b) => order.get(a.group) - order.get(b.group));
+        visible.sort(
+          (a, b) =>
+            (order.get(a.group) ?? db.groups.length) -
+              (order.get(b.group) ?? db.groups.length) ||
+            (a.group && a.group === b.group ? byPrice(a, b) : 0),
+        );
         let pages = Math.max(1, paged ? Math.ceil(visible.length / 75) : 1);
         page = Math.min(page, pages - 1);
         const slice = paged
@@ -672,6 +689,7 @@
                   .join("")
               : "＋ Rooms"
           }</button></td><td><button>${db.rules.filter((r) => [i.id, i.group].includes(r.source) || [i.id, i.group].includes(r.target)).length || "＋"}</button></td><td><button>${expandedVariants.has(i.id) ? "▾" : "▸"} ${(i.variants || []).length} variants</button></td>`;
+          if (priceSheet) tr.cells[3].append(" · " + priceText(i));
           thumbnail(tr.querySelector(".thumb"), i, i);
           tr.querySelector("input[type=checkbox]").onchange = (e) => {
             e.target.checked ? selected.add(i.id) : selected.delete(i.id);
@@ -986,25 +1004,54 @@
       }
 
       function newGroup() {
+        if (selected.size) return groupDialog([...selected], true);
         createEntity("groups");
       }
-      function groupDialog(ids) {
+      function groupDialog(ids, create = false) {
         if (!ids.length) return alert("Select options first.");
-        modal(
-          "<h2>Assign product group</h2><p>Assigning " +
-            ids.length +
-            ' option(s) to the selected group.</p><select id="gsel"><option value="">Ungrouped</option>' +
-            db.groups
-              .map((g) => `<option value="${esc(g)}">${esc(label(g))}</option>`)
-              .join("") +
-            '</select><footer><button onclick="closeModal()">Cancel</button><button class="primary" id="apply">Assign ' +
-            ids.length +
-            " option(s)</button></footer>",
-        );
+        const targets = db.items.filter((i) => ids.includes(i.id));
+        modal(`<h2>Assign product group</h2><details><summary>${targets.length} selected options</summary><div style="max-height:130px;overflow:auto">${targets.map((i) => esc(i.id) + " · " + esc(i.name)).join("<br>")}</div></details>
+ <p><button id="makeGroup">＋ Create new group</button></p>
+ <select id="gsel" aria-label="Product group"><option value="new">Create new group</option><option value="">Ungrouped</option>${db.groups.map((g) => '<option value="' + esc(g) + '">' + esc(label(g)) + "</option>").join("")}</select>
+ <p id="newFields"><input id="newName" placeholder="New group name" style="width:100%" maxlength="120"></p>
+ <footer><button onclick="closeModal()">Cancel</button><button class="primary" id="apply"></button></footer>`);
+        const sel = $("gsel"),
+          input = $("newName");
+        const update = () => {
+          const fresh = sel.value === "new";
+          $("newFields").hidden = !fresh;
+          $("apply").textContent =
+            (fresh ? "Create and assign " : "Assign ") + targets.length;
+          if (fresh) input.focus();
+        };
+        sel.onchange = update;
+        $("makeGroup").onclick = () => {
+          sel.value = "new";
+          update();
+        };
+        sel.value =
+          create || !db.groups.length ? "new" : targets[0]?.group || "";
+        update();
+        input.onkeydown = (e) => {
+          if (e.key === "Enter") $("apply").click();
+        };
         $("apply").onclick = () => {
-          let g = $("gsel").value;
+          const n = input.value.trim(),
+            fresh = sel.value === "new";
+          if (fresh && !n) return input.focus();
+          if (
+            fresh &&
+            db.groups.some(
+              (g) => label(g).trim().toLowerCase() === n.toLowerCase(),
+            )
+          )
+            return alert("This group already exists. Choose it from the list.");
           closeModal();
-          assign(ids, "group", g || null);
+          change(() => {
+            const g = fresh ? entity(db, "groups", n) : sel.value || null;
+            collapsed.delete(g);
+            targets.forEach((i) => (i.group = g));
+          });
         };
       }
       async function reviewRooms() {
@@ -1364,7 +1411,74 @@
             '</b> incomplete rows skipped</p><p class="muted">Existing options and configurations were not changed.</p><footer><button class="primary" onclick="closeModal()">Done</button></footer>',
         );
       }
-      $("import").onchange = async (e) => {
+
+      // Customer prices belong only to this worksheet view, never the catalog or backup.
+      let priceSheet = null;
+      const priceOf = (i) =>
+        priceSheet?.get(optionKey(i.id))?.amount ?? Infinity;
+      const byPrice = (a, b) => priceOf(a) - priceOf(b) || 0;
+      const priceText = (i) =>
+        priceSheet ? priceSheet.get(optionKey(i.id))?.text || "No price" : "";
+      const priceSuffix = (i) => (priceSheet ? " · " + esc(priceText(i)) : "");
+      function usePrices(sheet) {
+        priceSheet = sheet;
+        $("clearPrice").hidden = !sheet;
+        $("loadPrice").textContent = sheet
+          ? "Preview prices (" + sheet.size + ")"
+          : "Preview prices";
+        $("tier").hidden = !!sheet;
+        $("previewNote").textContent = sheet
+          ? "Worksheet prices · This tab only · Unpriced options last"
+          : "Preview choices are saved in this browser only · Upgrade status is simulated";
+        selected.clear();
+        page = 0;
+        closePreview();
+        render();
+      }
+      $("clearPrice").onclick = () => usePrices(null);
+      function loadPrices(rows) {
+        const ids = new Set(db.items.map((i) => optionKey(i.id))),
+          sheet = new Map();
+        const usd = new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "USD",
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 2,
+        });
+        for (const row of rows) {
+          const id = optionKey(row[0]);
+          if (!ids.has(id)) continue;
+          const raw = String(row[13] ?? "").trim();
+          if (!raw) continue;
+          const clean = raw.replace(/[$,\s]/g, "").replace(/^\((.+)\)$/, "-$1");
+          const free = /^(included|no charge|free)$/i.test(raw);
+          const amount = free
+            ? 0
+            : /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(clean)
+              ? Number(clean)
+              : Infinity;
+          const text = free
+            ? "Included"
+            : Number.isFinite(amount)
+              ? usd.format(amount)
+              : "TBD";
+          if (sheet.has(id) && sheet.get(id).amount !== amount)
+            throw Error(
+              "Conflicting worksheet prices for option " +
+                id +
+                ". Check the worksheet.",
+            );
+          sheet.set(id, { amount, text });
+        }
+        if (![...sheet.values()].some((p) => Number.isFinite(p.amount)))
+          throw Error(
+            "No matching prices. Use the Austin worksheet with option numbers in A and prices in N.",
+          );
+        usePrices(sheet);
+      }
+      $("priceFile").onchange = $("import").onchange = async (e) => {
+        const receive = e.target.id === "priceFile" ? loadPrices : mapImport;
+
         let f = e.target.files[0];
         if (!f) return;
         try {
@@ -1373,7 +1487,7 @@
           if (/\.csv$/i.test(f.name)) {
             const csv = await f.text();
             if (csv.includes("\0")) throw Error("Invalid CSV");
-            mapImport(csvParse(csv));
+            receive(csvParse(csv));
           } else {
             if (!window.XLSX)
               throw Error(
@@ -1392,14 +1506,28 @@
             let w = XLSX.read(bytes, { type: "array", sheetRows: 100001 });
             if (w.SheetNames.some((n) => w.Sheets[n]["!fullref"]))
               throw Error("Split sheets over 100,000 rows");
-            if (w.SheetNames.length === 1)
-              mapImport(
-                XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]], {
-                  header: 1,
-                  raw: false,
-                  defval: "",
-                }),
-              );
+            function readSheet(name) {
+              const sheet = w.Sheets[name];
+              if (receive !== loadPrices)
+                return receive(
+                  XLSX.utils.sheet_to_json(sheet, {
+                    header: 1,
+                    raw: false,
+                    defval: "",
+                  }),
+                );
+              const rows = [];
+              for (const address of Object.keys(sheet)) {
+                if (!/^A[0-9]+$/.test(address)) continue;
+                const cell = sheet["N" + address.slice(1)],
+                  row = [];
+                row[0] = XLSX.utils.format_cell(sheet[address]);
+                row[13] = cell?.t === "n" ? cell.v : (cell?.w ?? cell?.v);
+                rows.push(row);
+              }
+              receive(rows);
+            }
+            if (w.SheetNames.length === 1) readSheet(w.SheetNames[0]);
             else {
               modal(
                 '<h2>Select worksheet</h2><select id="sheet">' +
@@ -1411,13 +1539,11 @@
               $("apply").onclick = () => {
                 let n = $("sheet").value;
                 closeModal();
-                mapImport(
-                  XLSX.utils.sheet_to_json(w.Sheets[n], {
-                    header: 1,
-                    raw: false,
-                    defval: "",
-                  }),
-                );
+                try {
+                  readSheet(n);
+                } catch (err) {
+                  alert(err.message);
+                }
               };
             }
           }
@@ -1744,7 +1870,10 @@
         </select>
         <button id="closePreview">Close</button>
       </div>
-      <div style="padding: 12px; text-align: center; font-size: 12px">
+      <div
+        id="previewNote"
+        style="padding: 12px; text-align: center; font-size: 12px"
+      >
         Preview choices are saved in this browser only · Upgrade status is
         simulated
       </div>
@@ -1870,6 +1999,7 @@
         const items = db.items.filter((i) =>
           group ? i.group === id : i.id === id,
         );
+        if (group) items.sort(byPrice);
         if (group ? !db.groups.includes(id) : !items.length)
           return closePreview();
         const type = group ? db.groupDisplay[id] || "Image cards" : "Option";
@@ -1931,6 +2061,7 @@
                     esc(i.name) +
                     " · " +
                     esc(i.id) +
+                    priceSuffix(i) +
                     "</option>",
                 )
                 .join("") +
@@ -1962,6 +2093,7 @@
                       esc(i.name) +
                       '">' +
                       esc(i.name) +
+                      priceSuffix(i) +
                       "</span>" +
                       (mode === "materials"
                         ? ""
@@ -2025,7 +2157,7 @@
             "<small>Option " +
             esc(item.id) +
             '</small><span class="tierBadge">' +
-            esc($("tier").value) +
+            esc(priceText(item) || $("tier").value) +
             "</span><h3>" +
             esc(item.name) +
             "</h3><p>" +
