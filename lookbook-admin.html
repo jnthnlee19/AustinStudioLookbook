@@ -399,10 +399,13 @@
         history = [],
         future = [],
         drag = [];
-      function change(fn) {
+      function snapshotEdit() {
         history.push(JSON.stringify(db));
         if (history.length > (db.items.length > 5000 ? 5 : 30)) history.shift();
         future = [];
+      }
+      function change(fn) {
+        snapshotEdit();
         fn();
         save();
         render();
@@ -751,6 +754,36 @@
           Date.now().toString(36) + Math.random().toString(36).slice(2)
         );
       }
+      function addVariants(item) {
+        modal(`<form id="addVariants">
+        <h2>Add variants</h2>
+        <p>${esc(item.id)} · ${esc(item.name)}</p>
+        <label for="variantCount">How many variants?</label>
+        <input id="variantCount" type="number" min="1" max="100" step="1" required value="1" style="width:100%;padding:10px;font-size:16px">
+        <p class="muted">Add up to 100 rows at once. Type a name and press Enter to move down. Unnamed rows stay out of Preview.</p>
+        <footer><button type="button" onclick="closeModal()">Cancel</button><button class="primary" type="submit">Add rows</button></footer></form>`);
+        const count = $("variantCount");
+        count.focus();
+        count.select();
+        $("addVariants").onsubmit = (e) => {
+          e.preventDefault();
+          if (!count.reportValidity()) return;
+          const rows = Array.from({ length: count.valueAsNumber }, () => ({
+            id: variantId(),
+            name: "",
+            description: "",
+            image: "",
+            active: true,
+          }));
+          closeModal();
+          change(() => {
+            (item.variants ??= []).push(...rows);
+          });
+          const first = $("variant-name-" + rows[0].id);
+          first?.focus({ preventScroll: true });
+          first?.scrollIntoView({ block: "center", inline: "nearest" });
+        };
+      }
       function renderVariants(body, i) {
         let vs = i.variants || [];
         vs.forEach((v, index) => {
@@ -762,7 +795,29 @@
           let fields = tr.querySelectorAll("input");
           fields[2].onchange = (e) =>
             change(() => (v.active = e.target.checked));
-          fields[0].onchange = (e) => change(() => (v.name = e.target.value));
+          const name = fields[0];
+          name.id = "variant-name-" + v.id;
+          name.setAttribute("aria-label", "Variant " + (index + 1) + " name");
+          let editing = false;
+          name.onblur = () => {
+            editing = false;
+          };
+          name.oninput = () => {
+            if (!editing) snapshotEdit();
+            editing = true;
+            v.name = name.value;
+            save();
+            if (viewing) drawPreview();
+          };
+          name.onkeydown = (e) => {
+            if (e.key !== "Enter" || e.isComposing) return;
+            e.preventDefault();
+            const next = vs[index + (e.shiftKey ? -1 : 1)];
+            if (!next) return name.blur();
+            const field = $("variant-name-" + next.id);
+            field.focus();
+            field.select();
+          };
           fields[1].onchange = (e) =>
             change(() => (v.description = e.target.value));
           let bs = tr.querySelectorAll("button");
@@ -806,16 +861,7 @@
           '<td colspan="10"><button>＋ Add variant</button> <button>Upload variant images</button> <button>Copy variants from another option</button> <span class="muted">Same option number and price · no additional charge</span></td>';
         let b = bar.querySelectorAll("button");
         b[0].onclick = () => {
-          let name = prompt("Variant name");
-          if (name?.trim())
-            change(() => {
-              (i.variants ??= []).push({
-                id: variantId(),
-                name: name.trim(),
-                description: "",
-                image: "",
-              });
-            });
+          addVariants(i);
         };
         b[1].onclick = () => bulkVariantImages(i);
         b[2].onclick = () => copyVariants(i);
@@ -840,7 +886,7 @@
           closeModal();
           change(() => {
             let dest = (i.variants ??= []);
-            for (let v of source.variants)
+            for (let v of source.variants.filter((v) => v.name.trim()))
               if (
                 !dest.some(
                   (x) =>
@@ -1139,8 +1185,8 @@
         inset: 0 0 0 auto;
         width: min(55vw, 960px);
         min-width: min(470px, 100vw);
-        background: #eeeae3;
-        color: #263d37;
+        background: #f5f3ee;
+        color: #20252b;
         z-index: 20;
         box-shadow: -10px 0 38px #15232926;
         overflow: auto;
@@ -1152,7 +1198,7 @@
       #previewPane .tools {
         position: sticky;
         top: 0;
-        background: #182333;
+        background: #263341;
         color: white;
         display: flex;
         align-items: center;
@@ -1165,9 +1211,9 @@
         margin-right: auto;
       }
       #previewPane button[aria-pressed="true"] {
-        border-color: #175e51;
-        box-shadow: inset 0 0 0 2px #175e51;
-        background: #eaf5ef;
+        border-color: #f3c63f;
+        box-shadow: inset 0 0 0 2px #f3c63f;
+        background: #fff8dd;
       }
       #previewPane button:focus-visible {
         outline: 3px solid #c77c30;
@@ -1176,7 +1222,7 @@
         max-width: 100%;
         margin: auto;
         container-type: inline-size;
-        background: #fffdf9;
+        background: #fff;
         overflow-wrap: anywhere;
       }
       #stage section {
@@ -1184,8 +1230,11 @@
       }
       #stage h2,
       #stage h3 {
-        font: normal 28px/1.15 Georgia;
-        color: #24423a;
+        font:
+          700 28px/1.15 "Segoe UI",
+          Arial,
+          sans-serif;
+        color: #20252b;
         text-transform: none;
         letter-spacing: 0;
         margin: 8px 0 16px;
@@ -1196,7 +1245,7 @@
       #stage small {
         font: 600 11px/1.5 system-ui;
         letter-spacing: 1px;
-        color: #537369;
+        color: #525d68;
         text-transform: uppercase;
       }
       #stage p {
@@ -1216,7 +1265,7 @@
         width: 100%;
         height: clamp(210px, 38cqw, 405px);
         object-fit: contain;
-        background: #f2f1eb;
+        background: #f6f6f4;
         display: grid;
         place-items: center;
         border-radius: 8px;
@@ -1314,8 +1363,11 @@
       #stage .choose {
         width: 100%;
         padding: 13px;
-        background: #224e42;
-        color: white;
+        background: #ffc629;
+        color: #20252b;
+        border: 0;
+        font-weight: 700;
+        font-size: 15px;
         margin-top: 18px;
       }
       #stage .warnings {
@@ -1324,6 +1376,57 @@
         color: #79531f;
         margin-top: 18px;
         font-size: 13px;
+      }
+
+      #stage {
+        font:
+          15px/1.45 "Segoe UI",
+          Arial,
+          sans-serif;
+        color: #20252b;
+      }
+      #stage .studioBrand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        border-bottom: 3px solid #ffc629;
+        padding: 0 0 14px;
+        margin-bottom: 18px;
+      }
+      #stage .studioBrand img {
+        width: 62px;
+        height: auto;
+      }
+      #stage .studioBrand strong {
+        font-size: 21px;
+        letter-spacing: -0.5px;
+        display: block;
+      }
+      #stage .studioBrand small {
+        font-size: 10px;
+        letter-spacing: 1.6px;
+      }
+      #stage .tierBadge {
+        background: #fff2be;
+        border-radius: 20px;
+        color: #263341;
+        display: inline-block;
+        padding: 4px 10px;
+        font-weight: 700;
+        font-size: 12px;
+        margin-left: 8px;
+      }
+      #stage .choose:hover {
+        background: #eabd31;
+      }
+      #stage .warnings {
+        border-left: 4px solid #ffc629;
+        color: #394451;
+        background: #f5f3ee;
+      }
+      #stage button[aria-pressed="true"] {
+        color: #20252b;
+        font-weight: 700;
       }
       @container (max-width:590px) {
         #stage .product {
@@ -1402,7 +1505,8 @@
           const record = readChoice(i.id);
           if (!record) continue;
           const v = i.variants?.find(
-            (v) => v.id === record.variantId && v.active !== false,
+            (v) =>
+              v.id === record.variantId && v.active !== false && v.name.trim(),
           );
           const row = document.createElement("div");
           row.style.cssText =
@@ -1485,7 +1589,7 @@
         const type = group ? db.groupDisplay[id] || "Image cards" : "Option";
         const item = items.find((i) => i.id === state.item) || items[0];
         const variants = (item?.variants || []).filter(
-          (v) => v.active !== false,
+          (v) => v.active !== false && v.name.trim(),
         );
         showChoices();
         const record = item && readChoice(item.id);
@@ -1520,7 +1624,8 @@
             .map((v, n) => tile(key, n, n === active, render(v, n)))
             .join("") +
           "</div>";
-        let html = "<section><small>" + esc(type) + "</small>";
+        let html =
+          '<section><div class="studioBrand"><img src="/kb%20logo.png" alt="KB Home"><div><small>Austin Design Studio</small><strong>Studio Lookbook</strong></div></div>';
         if (group) {
           html += "<h2>" + esc(label(id)) + "</h2>";
           if (!items.length)
@@ -1588,6 +1693,9 @@
                 (x) => endpoint + "thumb/" + encodeURIComponent(x.image),
               )
             : [photo(item)].filter(Boolean);
+          const original = photo(item);
+          if (shown && original && !images.includes(original))
+            images.push(original);
           state.photo = Math.min(state.photo, Math.max(0, images.length - 1));
           const current = images[state.photo];
           const rooms = roomsFor(item).map(label);
@@ -1601,19 +1709,24 @@
           if (!item.review || item.review === "Needs review")
             warnings.push("Needs review");
           if (item.variants?.length && !variants.length)
-            warnings.push("All variants are inactive");
+            warnings.push("No active named variants");
           html +=
             '<div class="product"><div>' +
             (current
               ? '<img class="hero" alt="' +
-                esc(shown?.name || item.name) +
+                esc(
+                  current === original ? item.name : shown?.name || item.name,
+                ) +
                 '" src="' +
                 esc(current.replace("key=thumb/", "key=image/")) +
                 '">'
               : '<div class="hero">No image available</div>');
           if (images.length > 1) {
             html += rail("photo", images, state.photo, (src, n) =>
-              img(src, "Image " + (n + 1)),
+              img(
+                src,
+                shown && src === original ? "Option photo" : "Image " + (n + 1),
+              ),
             );
             html +=
               '<div style="display:flex;align-items:center;justify-content:space-between"><button data-photo="' +
@@ -1626,15 +1739,12 @@
               ((state.photo + 1) % images.length) +
               '" aria-label="Next photo">→</button></div>';
           }
-          if (shown)
-            html +=
-              '<p><button data-original="1">View option image</button></p>';
           html +=
-            "</div><div><small>" +
+            "</div><div><small>Option " +
             esc(item.id) +
-            " · " +
+            '</small><span class="tierBadge">' +
             esc($("tier").value) +
-            "</small><h3>" +
+            "</span><h3>" +
             esc(item.name) +
             "</h3><p>" +
             esc(item.description) +
@@ -1729,7 +1839,7 @@
             state.photo = 0;
             saveChoice(item, variants[d.variant]);
           }
-          if (d.original || (d.choose && selected)) {
+          if (d.choose && selected) {
             state.variant = null;
             state.photo = 0;
           }
