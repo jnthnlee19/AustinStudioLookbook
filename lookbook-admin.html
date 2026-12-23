@@ -791,7 +791,7 @@
           tr.className = "variant";
           tr.draggable = true;
           tr.innerHTML = `<td class="grip">⠿</td><td>↳</td><td><div class="thumb">＋</div></td><td class="muted">Variant ${index + 1}</td><td><input type="text" placeholder="Variant name" value="${esc(v.name)}"></td><td><input type="text" placeholder="Optional description" value="${esc(v.description || "")}"></td><td colspan="2" class="muted"><label><input type=checkbox ${v.active === false ? "" : "checked"}> Active</label> · Inherits parent</td><td><button title="Move up">↑</button> <button title="Move down">↓</button></td><td><button class="danger">Delete</button></td>`;
-          thumbnail(tr.querySelector(".thumb"), v, i);
+          thumbnail(tr.querySelector(".thumb"), v);
           let fields = tr.querySelectorAll("input");
           fields[2].onchange = (e) =>
             change(() => (v.active = e.target.checked));
@@ -1189,7 +1189,10 @@
         color: #20252b;
         z-index: 20;
         box-shadow: -10px 0 38px #15232926;
-        overflow: auto;
+        overflow-x: hidden;
+        overflow-y: scroll;
+        scrollbar-gutter: stable;
+        overflow-anchor: none;
         overscroll-behavior: contain;
       }
       body:has(#previewPane:not([hidden])) .layout {
@@ -1385,26 +1388,18 @@
           sans-serif;
         color: #20252b;
       }
-      #stage .studioBrand {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        border-bottom: 3px solid #ffc629;
-        padding: 0 0 14px;
+      #stage section {
+        border-top: 4px solid #ffc629;
+      }
+      #stage .product {
+        margin-top: 0;
+      }
+      #stage .cards,
+      #stage .materials,
+      #stage .list,
+      #stage .swatch,
+      #stage #productPicker {
         margin-bottom: 18px;
-      }
-      #stage .studioBrand img {
-        width: 62px;
-        height: auto;
-      }
-      #stage .studioBrand strong {
-        font-size: 21px;
-        letter-spacing: -0.5px;
-        display: block;
-      }
-      #stage .studioBrand small {
-        font-size: 10px;
-        letter-spacing: 1.6px;
       }
       #stage .tierBadge {
         background: #fff2be;
@@ -1548,6 +1543,7 @@
           viewing = { kind, id, photo: 0 };
           $("previewPane").hidden = false;
           $("previewPane").scrollTop = 0;
+          fitPreview();
           drawPreview();
         };
         return b;
@@ -1572,9 +1568,10 @@
         stage.style.maxWidth = "none";
         stage.style.zoom = Math.min(1, $("previewPane").clientWidth / width);
       }
-      new ResizeObserver(() => {
+      // Only the viewport and the device picker determine the preview scale.
+      window.addEventListener("resize", () => {
         if (viewing) fitPreview();
-      }).observe($("previewPane"));
+      });
       function drawPreview() {
         const state = viewing;
         if (!state) return;
@@ -1591,6 +1588,7 @@
         const variants = (item?.variants || []).filter(
           (v) => v.active !== false && v.name.trim(),
         );
+        const paneTop = $("previewPane").scrollTop;
         showChoices();
         const record = item && readChoice(item.id);
         state.item = item?.id;
@@ -1624,8 +1622,7 @@
             .map((v, n) => tile(key, n, n === active, render(v, n)))
             .join("") +
           "</div>";
-        let html =
-          '<section><div class="studioBrand"><img src="/kb%20logo.png" alt="KB Home"><div><small>Austin Design Studio</small><strong>Studio Lookbook</strong></div></div>';
+        let html = "<section>";
         if (group) {
           html += "<h2>" + esc(label(id)) + "</h2>";
           if (!items.length)
@@ -1684,24 +1681,20 @@
           }
         }
         if (item) {
-          const shown = variants.find((v) => v.id === state.variant && v.image);
-          const source = [shown, item, db.entities[item.group]].find(
-            (x) => x?.image,
-          );
-          const images = source
+          const shown = variants.find((v) => v.id === state.variant);
+          const source = shown ?? (item.image ? item : db.entities[item.group]);
+          const images = source?.image
             ? [source, ...(source.gallery || [])].map(
                 (x) => endpoint + "thumb/" + encodeURIComponent(x.image),
               )
-            : [photo(item)].filter(Boolean);
-          const original = photo(item);
-          if (shown && original && !images.includes(original))
-            images.push(original);
+            : shown
+              ? []
+              : [photo(item)].filter(Boolean);
           state.photo = Math.min(state.photo, Math.max(0, images.length - 1));
           const current = images[state.photo];
           const rooms = roomsFor(item).map(label);
           if (!current) warnings.push("Missing image");
-          if (variant && !variant.image && current)
-            warnings.push("This variant uses a fallback image");
+
           if (!rooms.length) warnings.push("No rooms assigned");
           if (!item.group) warnings.push("Ungrouped option");
           if (!item.name?.trim()) warnings.push("Missing option name");
@@ -1714,19 +1707,14 @@
             '<div class="product"><div>' +
             (current
               ? '<img class="hero" alt="' +
-                esc(
-                  current === original ? item.name : shown?.name || item.name,
-                ) +
+                esc(shown?.name || item.name) +
                 '" src="' +
                 esc(current.replace("key=thumb/", "key=image/")) +
                 '">'
               : '<div class="hero">No image available</div>');
           if (images.length > 1) {
             html += rail("photo", images, state.photo, (src, n) =>
-              img(
-                src,
-                shown && src === original ? "Option photo" : "Image " + (n + 1),
-              ),
+              img(src, "Image " + (n + 1)),
             );
             html +=
               '<div style="display:flex;align-items:center;justify-content:space-between"><button data-photo="' +
@@ -1758,7 +1746,7 @@
                     "variant",
                     n,
                     v === variant,
-                    img(photo(v, item)) +
+                    (v.image ? img(photo(v)) : "") +
                       "<span>" +
                       esc(v.name) +
                       (v === variant ? " ✓" : "") +
@@ -1804,7 +1792,6 @@
           ),
         ].map((el) => [el.scrollLeft, el.scrollTop]);
         stage.innerHTML = html + "</section>";
-        fitPreview();
         stage
           .querySelectorAll(".rail,.cards,.materials,.list,.variantChoices")
           .forEach((el, n) => {
@@ -1821,6 +1808,7 @@
             strip.getBoundingClientRect().left / Number(stage.style.zoom) -
             (strip.clientWidth - activeThumb.offsetWidth) / 2;
         }
+        $("previewPane").scrollTop = paneTop;
         function pick(n) {
           state.item = items[n].id;
           state.variant = null;
