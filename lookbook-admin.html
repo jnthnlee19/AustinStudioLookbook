@@ -326,7 +326,8 @@
       >
         Import Excel / CSV</button
       ><button onclick="newGroup()">＋ Group</button
-      ><button onclick="roomDialog([...selected])">Assign rooms</button
+      ><button id="assignRooms" onclick="roomDialog([...selected])">
+        Assign rooms</button
       ><button onclick="groupDialog([...selected])">Group selected</button
       ><button onclick="ruleDialog()">＋ Rule</button
       ><button onclick="backup()">Backup</button
@@ -336,6 +337,16 @@
       ><button onclick="redo()">Redo</button
       ><button onclick="bulk()">Configure selected</button
       ><button onclick="imageDialog()">Bulk images</button
+      ><button
+        id="clearSelection"
+        hidden
+        onclick="
+          selected.clear();
+          render();
+        "
+      >
+        Clear selection</button
+      ><button onclick="reviewRooms()">Room history</button
       ><button onclick="versions()">History</button
       ><input hidden type="file" id="import" accept=".xlsx,.xls,.csv" /><input
         hidden
@@ -407,6 +418,8 @@
       function change(fn) {
         snapshotEdit();
         fn();
+        selected.clear();
+        drag = [];
         save();
         render();
       }
@@ -477,6 +490,8 @@
           count +
           "</span>";
         d.onclick = () => {
+          selected.clear();
+          drag = [];
           filter = key;
           page = 0;
           render();
@@ -502,6 +517,10 @@
       }
       function render() {
         drawPreview();
+        $("clearSelection").hidden = !selected.size;
+        $("assignRooms").textContent = selected.size
+          ? "Assign rooms (" + selected.size + ")"
+          : "Assign rooms";
         let s = $("sidebar");
         s.innerHTML = "";
         heading("Catalog");
@@ -593,10 +612,12 @@
         $("prev").disabled = !page;
         $("next").disabled = page === pages - 1;
         $("prev").onclick = () => {
+          selected.clear();
           page--;
           render();
         };
         $("next").onclick = () => {
+          selected.clear();
           page++;
           render();
         };
@@ -639,10 +660,8 @@
           fields[1].onchange = (e) =>
             change(() => (i.description = e.target.value));
           let buttons = tr.querySelectorAll("button");
-          buttons[0].onclick = () =>
-            groupDialog(selected.has(i.id) ? [...selected] : [i.id]);
-          buttons[1].onclick = () =>
-            roomDialog(selected.has(i.id) ? [...selected] : [i.id]);
+          buttons[0].onclick = () => groupDialog([i.id]);
+          buttons[1].onclick = () => roomDialog([i.id]);
           buttons[2].onclick = () => ruleDialog(i.id);
           const inline = document.createElement("details");
           inline.innerHTML = "<summary>Quick edit</summary>";
@@ -673,6 +692,9 @@
               ? expandedVariants.delete(i.id)
               : expandedVariants.add(i.id);
             render();
+          };
+          tr.ondragend = () => {
+            drag = [];
           };
           tr.ondragstart = (e) => {
             drag = selected.has(i.id) ? [...selected] : [i.id];
@@ -706,6 +728,7 @@
           tr.className = "group";
           tr.innerHTML = `<td colspan="10">${collapsed.has(g) ? "▸" : "▾"}　${esc(label(g) || "Ungrouped options")}　<span class="muted">${members.length} options</span></td>`;
           tr.onclick = () => {
+            selected.clear();
             collapsed.has(g) ? collapsed.delete(g) : collapsed.add(g);
             render();
           };
@@ -960,37 +983,246 @@
           assign(ids, "group", g || null);
         };
       }
+      async function reviewRooms() {
+        if (dirty || busy || !head)
+          return alert("Wait for all changes to save before checking history.");
+        const base = head.revision;
+        modal(
+          '<h2>Room history</h2><p id="progressRooms">Reading saved assignments…</p><button onclick="closeModal()">Cancel</button>',
+        );
+        const progress = $("progressRooms");
+        const active = () => progress.isConnected && $("dialog").open;
+        let newer = head,
+          checked = 0,
+          changes = 0;
+        const cache = new Map(),
+          events = [],
+          blocked = new Set(),
+          suspect = new Map();
+        const keys = (v) => v.keys.filter((k) => k.startsWith("assignments/"));
+        async function assignments(v) {
+          const batches = await pool(keys(v), async (key) => {
+            if (!cache.has(key)) cache.set(key, await api(key));
+            return cache.get(key);
+          });
+          const map = new Map(batches.flat());
+          const used = new Set(keys(v));
+          for (const k of cache.keys()) if (!used.has(k)) cache.delete(k);
+          return map;
+        }
+        try {
+          let after = await assignments(newer);
+          while (newer.parent && active()) {
+            const older = await api("history/" + newer.parent);
+            checked++;
+            progress.textContent =
+              "Checked " +
+              checked +
+              " saves · " +
+              events.length +
+              " overlapping batches";
+            if (keys(newer).join() !== keys(older).join()) {
+              const before = await assignments(older);
+              const batches = new Map();
+              for (const [id, rooms] of after) {
+                const prev = before.get(id);
+                if (!prev || prev.some((r) => !rooms.includes(r))) {
+                  blocked.add(id);
+                  continue;
+                }
+                const added = rooms.filter((r) => !prev.includes(r));
+                if (!added.length) continue;
+                const key = JSON.stringify([...added].sort());
+                if (!batches.has(key))
+                  batches.set(key, { added, existing: [], fresh: [] });
+                const batch = batches.get(key);
+                batch[prev.length ? "existing" : "fresh"].push(id);
+              }
+              for (const b of batches.values()) {
+                if (!b.fresh.length || !b.existing.length) continue;
+                events.push(b);
+                for (const id of b.existing) {
+                  if (blocked.has(id)) continue;
+                  if (!suspect.has(id)) suspect.set(id, new Set());
+                  b.added.forEach((r) => suspect.get(id).add(r));
+                }
+              }
+              after = before;
+              changes++;
+            }
+            newer = older;
+            if (![...after.values()].some((rs) => rs.length)) break;
+            if (checked >= 250) break;
+          }
+          if (!active()) return;
+          const candidates = [];
+          for (const i of db.items) {
+            const remove = suspect.get(i.id);
+            if (!remove || !i.override) continue;
+            const keep = i.rooms.filter((r) => !remove.has(r));
+            if (!keep.length || keep.length === i.rooms.length) continue;
+            candidates.push({ i, keep });
+          }
+          const names = (ids) => ids.map(label).join(", ");
+          const summary = events
+            .reverse()
+            .map(
+              (b) =>
+                "<div>" +
+                esc(names(b.added)) +
+                " · " +
+                b.fresh.length +
+                " first assignments + " +
+                b.existing.length +
+                " already assigned</div>",
+            )
+            .join("");
+          const rows = candidates
+            .map(
+              ({ i, keep }, n) =>
+                '<label style="border-bottom:1px solid #ddd;padding:8px 0"><input type="checkbox" data-index="' +
+                n +
+                '"> ' +
+                esc(i.id) +
+                " · " +
+                esc(i.name) +
+                "<br>Keep <b>" +
+                esc(names(keep)) +
+                "</b> · <details><summary>Current rooms (" +
+                i.rooms.length +
+                ")</summary>" +
+                esc(names(i.rooms)) +
+                "</details></label>",
+            )
+            .join("");
+          modal(
+            "<h2>Review overlapping room edits</h2><p>" +
+              checked +
+              " saves checked" +
+              (checked >= 250 ? " (latest 250 only)" : "") +
+              " · " +
+              changes +
+              " changes to assignments · " +
+              candidates.length +
+              " options to review</p><details><summary>View " +
+              events.length +
+              " overlapping batches</summary>" +
+              summary +
+              '</details><p>These suggestions remove rooms added to previously assigned options in the same save as first assignments to other options. Some may be intentional. Review before applying.</p><button id="selectRepairs">Select all suggestions</button> <button id="clearRepairs">Clear</button><div id="repairRows" style="max-height:38vh;overflow:auto">' +
+              rows +
+              '</div><footer><button onclick="closeModal()">Cancel</button><button class="primary" disabled id="fixRooms">Apply to 0</button></footer>',
+          );
+          const boxes = [...$("repairRows").querySelectorAll("input")];
+          const picked = () =>
+            boxes
+              .filter((b) => b.checked)
+              .map((b) => candidates[+b.dataset.index]);
+          const update = () => {
+            $("fixRooms").disabled = !picked().length;
+            $("fixRooms").textContent = "Apply to " + picked().length;
+          };
+          $("repairRows").onchange = update;
+          for (const [key, value] of [
+            ["selectRepairs", true],
+            ["clearRepairs", false],
+          ])
+            $(key).onclick = () => {
+              boxes.forEach((b) => (b.checked = value));
+              update();
+            };
+          $("fixRooms").onclick = () => {
+            const targets = picked();
+            if (dirty || busy || base !== head.revision)
+              return alert("Catalog changed. Run room history again.");
+            if (
+              !targets.length ||
+              !confirm(
+                "Replace room assignments on " +
+                  targets.length +
+                  " reviewed options only?",
+              )
+            )
+              return;
+            closeModal();
+            selected.clear();
+            change(() =>
+              targets.forEach(({ i, keep }) => {
+                i.rooms = keep;
+                i.override = true;
+              }),
+            );
+          };
+        } catch (e) {
+          if (active())
+            progress.textContent =
+              "Could not finish history check. No changes made. " + e.message;
+        }
+      }
+
       function roomDialog(ids) {
         if (!ids.length) return alert("Select options first.");
         const chosen = new Set(ids);
         let list = db.items.filter((i) => chosen.has(i.id));
         modal(
-          "<h2>Assign rooms</h2><p>Choose rooms to add or remove from " +
-            ids.length +
-            ' option(s).</p><div class="roomgrid">' +
+          "<h2>Assign rooms · " +
+            list.length +
+            (list.length === 1 ? " option" : " options") +
+            '</h2><div style="max-height:110px;overflow:auto;background:#f5f7fa;padding:8px">' +
+            list
+              .map((i) => "<div>" + esc(i.id) + " · " + esc(i.name) + "</div>")
+              .join("") +
+            '</div><p>Choose all rooms for this batch. Applying clears your selection.</p><div class="roomgrid">' +
             db.rooms
               .map(
                 (r) =>
                   `<label><input type="checkbox" value="${esc(r)}" ${list.length === 1 && roomsFor(list[0]).includes(r) ? "checked" : ""}> ${esc(label(r))}</label>`,
               )
               .join("") +
-            '</div><select id="mode"><option value="' +
-            (list.length === 1 ? "replace" : "add") +
-            '">' +
-            (list.length === 1 ? "Replace assignments" : "Add selected rooms") +
-            '</option><option value="remove">Remove selected rooms</option><option value="replace">Replace all assignments</option></select><footer><button onclick="closeModal()">Cancel</button><button class="primary" id="apply">Apply</button></footer>',
+            '</div><select id="mode"><option value="replace">Replace all assignments</option><option value="add">Add to existing rooms</option><option value="remove">Remove selected rooms</option></select><footer><button onclick="closeModal()">Cancel</button><button class="primary" id="apply">Apply</button></footer>',
         );
+        const checks = [
+          ...$("dialog").querySelectorAll("input[type=checkbox]"),
+        ];
+        if (list.length > 1) $("mode").value = "add";
+        $("mode").onchange = () =>
+          checks.forEach(
+            (box) =>
+              (box.checked =
+                $("mode").value === "replace" &&
+                list.length === 1 &&
+                roomsFor(list[0]).includes(box.value)),
+          );
         $("apply").onclick = () => {
-          let rs = [...$("dialog").querySelectorAll("input:checked")].map(
-              (x) => x.value,
-            ),
+          const rs = checks
+              .filter((box) => box.checked)
+              .map((box) => box.value),
             m = $("mode").value;
+          if (!rs.length && m !== "replace")
+            return alert("Choose at least one room.");
+          if (list.length > 1 || !rs.length) {
+            const verb =
+              m === "add"
+                ? "Add rooms"
+                : m === "remove"
+                  ? "Remove rooms"
+                  : "Replace rooms";
+            if (
+              !confirm(
+                verb +
+                  " for " +
+                  list.length +
+                  " options?\n" +
+                  (rs.map(label).join(", ") || "Clear all room assignments"),
+              )
+            )
+              return;
+          }
           closeModal();
           change(() =>
             list.forEach((i) => {
               i.rooms =
                 m === "replace"
-                  ? rs
+                  ? [...rs]
                   : m === "remove"
                     ? roomsFor(i).filter((r) => !rs.includes(r))
                     : [...new Set([...roomsFor(i), ...rs])];
@@ -1169,6 +1401,8 @@
         e.target.value = "";
       };
       $("search").oninput = () => {
+        selected.clear();
+        drag = [];
         page = 0;
         render();
       };
