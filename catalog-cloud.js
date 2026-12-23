@@ -196,6 +196,18 @@ function migrate(d) {
         if (!ids.has(r[k]) && gs.has(r[k])) r[k] = gs.get(r[k]);
     }
   }
+  for (const x of [
+    ...Object.values(d.entities),
+    ...d.items.flatMap((i) => [i, ...(i.variants || [])]),
+  ]) {
+    if (
+      x.gallery !== undefined &&
+      (!Array.isArray(x.gallery) ||
+        (x.gallery.length && !x.image) ||
+        x.gallery.some((v) => typeof v?.image !== "string" || !v.image))
+    )
+      throw Error("Invalid image gallery");
+  }
   const seen = new Set();
   if (d.schema !== 2 || !Array.isArray(d.categories) || !d.groupDisplay)
     throw Error("Unsupported schema");
@@ -275,6 +287,15 @@ function thumbnail(el, x, parent = x) {
   if (src)
     el.innerHTML =
       '<img loading="lazy" class="thumb" alt="" src="' + esc(src) + '">';
+  el.title = "Manage images";
+  if (x.gallery?.length) {
+    el.style.position = "relative";
+    const count = document.createElement("small");
+    count.style.cssText =
+      "position:absolute;bottom:0;right:0;background:#182333;color:white;font:11px sans-serif;padding:2px 5px;border-radius:4px";
+    count.textContent = 1 + x.gallery.length;
+    el.append(count);
+  }
   el.onclick = (e) => {
     e.stopPropagation();
     imageDialog(x, parent);
@@ -294,7 +315,154 @@ function thumbnail(el, x, parent = x) {
     }
   };
 }
+function gallery(x, parent, selectedIndex = 0) {
+  const ids = [x.image, ...(x.gallery || []).map((v) => v.image)].filter(
+    Boolean,
+  );
+  const index = Math.max(0, Math.min(selectedIndex, ids.length - 1));
+  const current = ids[index];
+  const preview = current
+    ? endpoint + "image/" + encodeURIComponent(current)
+    : photo(x, parent).replace("key=thumb/", "key=image/");
+  const accept = "image/jpeg,image/png,image/webp";
+  modal(`<div id="gallery">
+ <style>
+ #gallery h2{margin:0 0 8px;overflow-wrap:anywhere}
+ #gallery .viewer{display:grid;place-items:center;background:#f3f5f7;border-radius:8px;min-height:96px}
+ #gallery .viewer img{display:block;width:100%;height:32vh;object-fit:contain}
+ #gallery nav{display:flex;overflow:auto;gap:8px;padding:10px 2px}
+ #gallery nav button{flex:none;padding:4px;border:2px solid transparent}
+ #gallery nav button[aria-pressed=true]{border-color:#136982;background:#eaf6fa}
+ #gallery nav img{display:block;object-fit:cover;width:72px;height:58px;margin-bottom:4px}
+ #gallery .actions{display:flex;gap:5px;flex-wrap:wrap}
+ #gallery .drop{display:block;border:1px dashed #8297aa;padding:14px;margin-top:16px;border-radius:8px}
+ #gallery input{max-width:100%}
+ </style>
+ <h2>${esc(x.name)}</h2>
+ <p class="muted">${ids.length ? "Image " + (index + 1) + " of " + ids.length + " · Drag thumbnails to reorder. The first image is primary." : preview ? "Fallback image · Upload to give this item its own gallery." : "Add one or more images below."}</p>
+ <div class="viewer">${preview ? '<a href="' + esc(preview) + '" target="_blank" rel="noopener" title="Open full size"><img alt="Open full size" src="' + esc(preview) + '"></a>' : "No image yet"}</div>
+ <nav></nav>
+ <div class="actions"></div>
+ <label class="drop">Add images · Drop here or choose files
+ <input id="pic" type="file" multiple accept="${accept}"></label>
+ <input id="replacement" hidden type="file" accept="${accept}">
+ <p id="notice" role="status"></p>
+ <footer><button id="done">Done</button><button class="primary" id="sendPic">Add images</button></footer></div>`);
+  const dialog = $("dialog");
+  dialog.oncancel = (e) => {
+    if (uploading) e.preventDefault();
+  };
+  $("done").onclick = closeModal;
+  function storeImages(next, focus) {
+    change(() => {
+      x.image = next[0] || "";
+      x.gallery = next.slice(1).map((image) => ({ image }));
+    });
+    gallery(x, parent, focus);
+  }
+  function move(from, to) {
+    const next = ids.slice();
+    next.splice(to, 0, ...next.splice(from, 1));
+    storeImages(next, to);
+  }
+  let dragIndex = null;
+  const strip = dialog.querySelector("nav");
+  ids.forEach((id, n) => {
+    const b = document.createElement("button");
+    b.setAttribute("aria-pressed", n === index);
+    b.innerHTML =
+      '<img draggable="false" loading="lazy" alt="" src="' +
+      endpoint +
+      "thumb/" +
+      encodeURIComponent(id) +
+      '">' +
+      (n ? n + 1 : "Primary");
+    b.draggable = true;
+    b.onclick = () => gallery(x, parent, n);
+    b.ondragstart = (e) => {
+      dragIndex = n;
+      e.dataTransfer.setData("text/plain", String(n));
+    };
+    b.ondragover = (e) => {
+      if (dragIndex !== null) e.preventDefault();
+    };
+    b.ondragend = () => (dragIndex = null);
+    b.ondrop = (e) => {
+      e.preventDefault();
+      if (dragIndex !== null && dragIndex !== n) move(dragIndex, n);
+    };
+    strip.append(b);
+  });
+  if (current) {
+    strip.children[index].scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+    });
+    for (const [title, fn, disabled] of [
+      ["Make primary", () => move(index, 0), !index],
+      ["←", () => move(index, index - 1), !index],
+      ["→", () => move(index, index + 1), index === ids.length - 1],
+      ["Replace", () => $("replacement").click()],
+      [
+        "Remove",
+        () => {
+          if (confirm("Remove this image from this gallery?"))
+            storeImages(
+              ids.filter((_, n) => n !== index),
+              index,
+            );
+        },
+      ],
+    ]) {
+      const b = document.createElement("button");
+      b.textContent = title;
+      b.onclick = fn;
+      b.disabled = !!disabled;
+      dialog.querySelector(".actions").append(b);
+    }
+  }
+  async function uploadFiles(files, replace = false) {
+    if (!files.length) {
+      $("notice").textContent = "Choose images first.";
+      return;
+    }
+    const next = ids.slice(),
+      errors = [];
+    uploading = true;
+    dialog.inert = true;
+    try {
+      for (const [n, file] of files.entries()) {
+        $("notice").textContent =
+          "Uploading " + (n + 1) + " of " + files.length;
+        try {
+          const id = await readVariantImage(file);
+          if (next.includes(id)) throw Error("Already in this gallery");
+          if (replace) next[index] = id;
+          else next.push(id);
+        } catch (e) {
+          errors.push(file.name + " — " + e.message);
+        }
+      }
+    } finally {
+      uploading = false;
+      dialog.inert = false;
+    }
+    if (next.some((v, n) => ids[n] !== v))
+      storeImages(next, replace ? index : ids.length);
+    $("notice").textContent = errors.join(" · ");
+  }
+  $("sendPic").onclick = () => uploadFiles([...$("pic").files]);
+  $("replacement").onchange = (e) => uploadFiles([...e.target.files], true);
+  const drop = dialog.querySelector(".drop");
+  drop.ondragover = (e) => e.preventDefault();
+  drop.ondrop = (e) => {
+    e.preventDefault();
+    $("pic").files = e.dataTransfer.files;
+  };
+}
+
 function imageDialog(x, parent = x) {
+  if (x) return gallery(x, parent);
   const src = x && photo(x, parent);
   modal(
     "<h2>" +
@@ -348,7 +516,9 @@ function pictures(d) {
   return [
     ...Object.values(d.entities),
     ...d.items.flatMap((i) => [i, ...(i.variants || [])]),
-  ].filter((x) => x.image);
+  ]
+    .flatMap((x) => [x, ...(x.gallery || [])])
+    .filter((x) => x.image);
 }
 async function backup() {
   const d = structuredClone(db),
