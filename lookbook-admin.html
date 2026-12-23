@@ -1,0 +1,1129 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lookbook Admin</title>
+    <script
+      src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"
+      crossorigin="anonymous"
+      integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT"
+    ></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font: 13px system-ui;
+        color: #253044;
+        background: #f5f6f8;
+      }
+      header {
+        background: #182333;
+        color: white;
+        padding: 20px 26px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      h1 {
+        font-size: 21px;
+        margin: 0;
+      }
+      header small {
+        color: #aeb9c8;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        padding: 8px 10px;
+        border: 1px solid #d6dce4;
+        border-radius: 6px;
+        background: white;
+        color: #253044;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        background: #edf1f6;
+      }
+      .primary {
+        background: #e8bd42;
+        border-color: #e8bd42;
+        font-weight: 650;
+      }
+      .toolbar {
+        display: flex;
+        gap: 8px;
+        padding: 14px 20px;
+        background: white;
+        border-bottom: 1px solid #ddd;
+        flex-wrap: wrap;
+      }
+      .toolbar input {
+        flex: 1;
+        min-width: 180px;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 245px minmax(0, 1fr);
+        height: calc(100vh - 132px);
+      }
+      aside {
+        background: white;
+        border-right: 1px solid #dce0e6;
+        padding: 15px;
+        overflow: auto;
+      }
+      main {
+        overflow: auto;
+        padding: 18px;
+      }
+      h3 {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #718096;
+        margin: 22px 0 8px;
+      }
+      .folder {
+        padding: 10px 8px;
+        border-radius: 5px;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+      }
+      .folder:hover,
+      .active {
+        background: #edf1f6;
+      }
+      .over {
+        outline: 2px dashed #c39723;
+        background: #fff4d1 !important;
+      }
+      .stats {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .stat {
+        background: white;
+        border: 1px solid #e0e4e9;
+        border-radius: 8px;
+        padding: 12px 20px;
+        flex: 1;
+      }
+      .stat b {
+        display: block;
+        font-size: 24px;
+      }
+      .stat span {
+        color: #718096;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: white;
+      }
+      th {
+        text-align: left;
+        background: #e9edf2;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        font-size: 11px;
+        text-transform: uppercase;
+        color: #536174;
+      }
+      td,
+      th {
+        padding: 9px;
+        border-bottom: 1px solid #e7e9ee;
+      }
+      td input[type="text"] {
+        width: 100%;
+        border-color: transparent;
+      }
+      td input[type="text"]:focus {
+        border-color: #b6c1ce;
+      }
+      .group td {
+        background: #e9edf2;
+        font-weight: 650;
+        cursor: pointer;
+      }
+      .thumb {
+        width: 48px;
+        height: 48px;
+        object-fit: contain;
+        background: #f0f2f5;
+        border-radius: 5px;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+        font-size: 20px;
+        color: #a0a9b7;
+      }
+      .tag {
+        display: inline-block;
+        background: #e8f0eb;
+        color: #35684a;
+        padding: 3px 6px;
+        border-radius: 4px;
+        margin: 2px;
+        font-size: 11px;
+      }
+      .grip {
+        cursor: grab;
+        color: #9aa5b4;
+        font-size: 19px;
+      }
+      .selected td {
+        background: #fff8e3;
+      }
+      .muted {
+        color: #7a8798;
+        font-size: 11px;
+      }
+      dialog {
+        border: 1px solid #dce0e6;
+        border-radius: 10px;
+        box-shadow: 0 20px 70px #0003;
+        width: min(540px, 90vw);
+        padding: 24px;
+      }
+      dialog::backdrop {
+        background: #18233366;
+      }
+      dialog h2 {
+        margin-top: 0;
+      }
+      dialog label {
+        display: block;
+        margin: 8px 0;
+      }
+      dialog select {
+        width: 100%;
+        margin: 5px 0 12px;
+      }
+      footer {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        margin-top: 18px;
+      }
+      .empty {
+        padding: 40px;
+        text-align: center;
+        color: #718096;
+      }
+      .danger {
+        color: #a32b2b;
+      }
+      .pill {
+        background: #fff2ca;
+        padding: 5px 9px;
+        border-radius: 20px;
+        color: #725711;
+      }
+      #status {
+        margin-left: auto;
+        font-size: 12px;
+        color: #c6d0df;
+      }
+      .roomgrid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .rule {
+        background: white;
+        padding: 12px;
+        border-bottom: 1px solid #ddd;
+      }
+      .rule button {
+        float: right;
+      }
+      @media (max-width: 800px) {
+        .layout {
+          grid-template-columns: 170px minmax(0, 1fr);
+        }
+        main {
+          padding: 8px;
+        }
+        td,
+        th {
+          padding: 5px;
+        }
+        .stats {
+          flex-wrap: wrap;
+        }
+      }
+      .variant td {
+        background: #f8fafc;
+      }
+      .variant input[type="text"] {
+        background: white;
+      }
+      .variant .thumb {
+        width: 36px;
+        height: 36px;
+      }
+      .variantbar td {
+        background: #f1f5f9;
+        padding-left: 45px;
+      }
+      .group select {
+        margin-left: 12px;
+        font-weight: 400;
+      }
+      .variant button {
+        padding: 5px 8px;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+      }
+      .layout {
+        flex: 1;
+        min-height: 0;
+      }
+      .folder button {
+        padding: 2px 5px;
+      }
+      .group .thumb {
+        vertical-align: middle;
+        margin-right: 10px;
+      }
+      #content {
+        padding-bottom: 50px;
+      }
+      dialog {
+        max-height: 85vh;
+      }
+      #status {
+        max-width: 55%;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>LOOKBOOK / Admin</h1>
+      <small>Master option catalog · Preview</small
+      ><span id="status">Loading…</span
+      ><button hidden id="retry" onclick="flush()">Retry</button>
+    </header>
+    <div class="toolbar" inert>
+      <input
+        id="search"
+        placeholder="Search option number, name, description, group or room"
+      /><button
+        class="primary"
+        onclick="document.getElementById('import').click()"
+      >
+        Import Excel / CSV</button
+      ><button onclick="newGroup()">＋ Group</button
+      ><button onclick="roomDialog([...selected])">Assign rooms</button
+      ><button onclick="groupDialog([...selected])">Group selected</button
+      ><button onclick="ruleDialog()">＋ Rule</button
+      ><button onclick="backup()">Backup</button
+      ><button onclick="document.getElementById('restore').click()">
+        Restore</button
+      ><button onclick="undo()">Undo</button
+      ><button onclick="redo()">Redo</button
+      ><button onclick="bulk()">Configure selected</button
+      ><button onclick="imageDialog()">Bulk images</button
+      ><button onclick="versions()">History</button
+      ><input hidden type="file" id="import" accept=".xlsx,.xls,.csv" /><input
+        hidden
+        type="file"
+        id="restore"
+        accept=".json"
+      />
+    </div>
+    <div class="layout">
+      <aside id="sidebar"></aside>
+      <main>
+        <div class="stats" id="stats"></div>
+        <div id="content"></div>
+      </main>
+    </div>
+    <dialog id="dialog"></dialog>
+    <script>
+      const $ = (id) => document.getElementById(id),
+        esc = (s) =>
+          String(s ?? "").replace(
+            /[&<>"']/g,
+            (c) =>
+              ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;",
+              })[c],
+          );
+      let db = {
+        items: [],
+        groups: [],
+        rooms: [
+          "Kitchen",
+          "Dining Room",
+          "Living Room",
+          "Primary Bedroom",
+          "Primary Bathroom",
+          "Bedroom 2",
+          "Bedroom 3",
+          "Bedroom 4",
+          "Bath 2",
+          "Bath 3",
+          "Bath 4",
+          "Powder Room",
+          "Laundry",
+          "Game Room",
+          "Study",
+          "Garage",
+          "Exterior",
+          "Whole Home",
+        ],
+        rules: [],
+      };
+      let expandedVariants = new Set(),
+        variantDrag = null;
+      let selected = new Set(),
+        filter = "all",
+        collapsed = new Set(),
+        history = [],
+        future = [],
+        drag = [];
+      function change(fn) {
+        history.push(JSON.stringify(db));
+        if (history.length > (db.items.length > 5000 ? 5 : 30)) history.shift();
+        future = [];
+        fn();
+        save();
+        render();
+      }
+      function undo() {
+        selected.clear();
+        filter = "all";
+        if (history.length) {
+          future.push(JSON.stringify(db));
+          db = JSON.parse(history.pop());
+          save();
+          render();
+        }
+      }
+      function redo() {
+        selected.clear();
+        filter = "all";
+        if (future.length) {
+          history.push(JSON.stringify(db));
+          db = JSON.parse(future.pop());
+          save();
+          render();
+        }
+      }
+      function modal(html) {
+        $("dialog").innerHTML = html;
+        $("dialog").showModal();
+      }
+      function closeModal() {
+        $("dialog").close();
+      }
+      function assign(ids, type, value) {
+        if (!ids.length) return;
+        const chosen = new Set(ids);
+        change(() =>
+          db.items
+            .filter((i) => chosen.has(i.id))
+            .forEach((i) => {
+              if (type === "group") i.group = value;
+              else {
+                i.rooms = [...new Set([...roomsFor(i), value])];
+                i.override = true;
+              }
+            }),
+        );
+        selected.clear();
+        render();
+      }
+      function droppable(el, type, value) {
+        el.ondragover = (e) => {
+          e.preventDefault();
+          el.classList.add("over");
+        };
+        el.ondragleave = () => el.classList.remove("over");
+        el.ondrop = (e) => {
+          e.preventDefault();
+          el.classList.remove("over");
+          if (!e.dataTransfer.files.length) assign(drag, type, value);
+          drag = [];
+        };
+      }
+      function folder(label, key, count, type, value) {
+        let d = document.createElement("div");
+        d.className = "folder " + (filter === key ? "active" : "");
+        d.innerHTML =
+          "<span>" +
+          esc(label) +
+          '</span><span class="muted">' +
+          count +
+          "</span>";
+        d.onclick = () => {
+          filter = key;
+          page = 0;
+          render();
+        };
+        if (type) {
+          droppable(d, type, value);
+          let edit = document.createElement("button");
+          edit.textContent = "✎";
+          edit.title = "Edit " + label;
+          edit.onclick = (e) => {
+            e.stopPropagation();
+            configure(type + "s", value);
+          };
+          d.append(edit);
+        }
+        $("sidebar").append(d);
+      }
+      function heading(t) {
+        let h = document.createElement("h3");
+        h.textContent = t;
+        $("sidebar").append(h);
+      }
+      function render() {
+        let s = $("sidebar");
+        s.innerHTML = "";
+        heading("Catalog");
+        const checks = {
+          all: ["All options", () => true],
+          ungrouped: ["Ungrouped", (i) => !i.group],
+          noroom: ["Missing rooms", (i) => !roomsFor(i).length],
+          noimage: ["Missing images", (i) => !photo(i)],
+          configured: ["Configured", (i) => i.review === "Configured"],
+          review: [
+            "Needs review",
+            (i) => !i.review || i.review === "Needs review",
+          ],
+          variants: ["With variants", (i) => i.variants?.length],
+          linked: ["With rules", (i) => related(i).length],
+        };
+        for (const [key, [name, test]] of Object.entries(checks))
+          folder(name, key, db.items.filter(test).length);
+        folder("Rules", "rules", db.rules.length);
+        heading("Product groups");
+        db.groups.forEach((g) =>
+          folder(
+            label(g),
+            "g:" + g,
+            db.items.filter((i) => i.group === g).length,
+            "group",
+            g,
+          ),
+        );
+        heading("Rooms");
+        db.rooms.forEach((r) =>
+          folder(
+            label(r),
+            "r:" + r,
+            db.items.filter((i) => roomsFor(i).includes(r)).length,
+            "room",
+            r,
+          ),
+        );
+        let b = document.createElement("button");
+        b.textContent = "+ Add room";
+        b.onclick = () => createEntity("rooms");
+        s.append(b);
+        $("stats").innerHTML = [
+          ["Total options", db.items.length],
+          ["Grouped", db.items.filter((i) => i.group).length],
+          ["Rooms assigned", db.items.filter((i) => roomsFor(i).length).length],
+          ["Selected", selected.size],
+        ]
+          .map(
+            ([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`,
+          )
+          .join("");
+        let c = $("content");
+        c.innerHTML = "";
+        if (filter === "rules") return showRules(c);
+        let q = $("search").value.toLowerCase();
+        let visible = db.items.filter(
+          (i) =>
+            [
+              i.id,
+              i.name,
+              i.description,
+              label(i.group),
+              i.category,
+              ...roomsFor(i).map(label),
+              ...(i.variants || []).flatMap((v) => [v.name, v.description]),
+            ]
+              .join(" ")
+              .toLowerCase()
+              .includes(q) &&
+            (checks[filter]?.[1](i) ||
+              filter === "g:" + i.group ||
+              roomsFor(i).some((r) => filter === "r:" + r)),
+        );
+        const order = new Map([...db.groups, null].map((g, n) => [g, n]));
+        visible.sort((a, b) => order.get(a.group) - order.get(b.group));
+        let pages = Math.max(1, Math.ceil(visible.length / 75));
+        page = Math.min(page, pages - 1);
+        const slice = visible.slice(page * 75, page * 75 + 75);
+        c.innerHTML =
+          "<button id=prev>←</button> " +
+          (page + 1) +
+          " / " +
+          pages +
+          " <button id=next>→</button> · " +
+          visible.length +
+          " matching · Header checkbox selects all matches";
+        $("prev").disabled = !page;
+        $("next").disabled = page === pages - 1;
+        $("prev").onclick = () => {
+          page--;
+          render();
+        };
+        $("next").onclick = () => {
+          page++;
+          render();
+        };
+        if (!db.items.length) {
+          c.innerHTML =
+            '<div class="empty"><h2>Start your master catalog</h2><p>Import a spreadsheet: A = Option Number, B = Option Name, C = Option Description.</p><button onclick="demo()">Load sample catalog</button></div>';
+          return;
+        }
+        let t = document.createElement("table");
+        t.innerHTML =
+          '<thead><tr><th></th><th><input type="checkbox" id="allcheck"></th><th>Image</th><th>Option #</th><th>Option Name</th><th>Option Description</th><th>Product group</th><th>Rooms</th><th>Rules</th><th>Variants</th></tr></thead><tbody></tbody>';
+        c.append(t);
+        t.querySelector("#allcheck").checked =
+          visible.length > 0 && visible.every((i) => selected.has(i.id));
+        t.querySelector("#allcheck").onchange = (e) => {
+          visible.forEach((i) =>
+            e.target.checked ? selected.add(i.id) : selected.delete(i.id),
+          );
+          render();
+        };
+        let body = t.querySelector("tbody");
+        function row(i) {
+          let tr = document.createElement("tr");
+          tr.draggable = true;
+          tr.className = selected.has(i.id) ? "selected" : "";
+          tr.innerHTML = `<td class="grip">⠿</td><td><input type="checkbox" ${selected.has(i.id) ? "checked" : ""}></td><td><div class="thumb">＋</div></td><td>${esc(i.id)}</td><td><input type="text" value="${esc(i.name)}"></td><td><input type="text" value="${esc(i.description || "")}"></td><td><button>${esc(label(i.group) || "Assign")}</button></td><td><button>${
+            roomsFor(i).length
+              ? roomsFor(i)
+                  .map((r) => '<span class="tag">' + esc(label(r)) + "</span>")
+                  .join("")
+              : "＋ Rooms"
+          }</button></td><td><button>${db.rules.filter((r) => [i.id, i.group].includes(r.source) || [i.id, i.group].includes(r.target)).length || "＋"}</button></td><td><button>${expandedVariants.has(i.id) ? "▾" : "▸"} ${(i.variants || []).length} variants</button></td>`;
+          thumbnail(tr.querySelector(".thumb"), i, i);
+          tr.querySelector("input[type=checkbox]").onchange = (e) => {
+            e.target.checked ? selected.add(i.id) : selected.delete(i.id);
+            render();
+          };
+          let fields = tr.querySelectorAll("input[type=text]");
+          fields[0].onchange = (e) => change(() => (i.name = e.target.value));
+          fields[1].onchange = (e) =>
+            change(() => (i.description = e.target.value));
+          let buttons = tr.querySelectorAll("button");
+          buttons[0].onclick = () =>
+            groupDialog(selected.has(i.id) ? [...selected] : [i.id]);
+          buttons[1].onclick = () =>
+            roomDialog(selected.has(i.id) ? [...selected] : [i.id]);
+          buttons[2].onclick = () => ruleDialog(i.id);
+          const inline = document.createElement("details");
+          inline.innerHTML = "<summary>Quick edit</summary>";
+          inline.ontoggle = () => {
+            if (!inline.open || inline.children.length > 1) return;
+            for (const r of db.rooms) {
+              const l = document.createElement("label");
+              l.style.display = "block";
+              const box = document.createElement("input");
+              box.type = "checkbox";
+              box.checked = roomsFor(i).includes(r);
+              l.append(box, label(r));
+              inline.append(l);
+            }
+            const apply = document.createElement("button");
+            apply.textContent = "Apply";
+            apply.onclick = () =>
+              change(() => {
+                const boxes = inline.querySelectorAll("input");
+                i.rooms = db.rooms.filter((r, n) => boxes[n].checked);
+                i.override = true;
+              });
+            inline.append(apply);
+          };
+          tr.cells[7].append(inline);
+          buttons[3].onclick = () => {
+            expandedVariants.has(i.id)
+              ? expandedVariants.delete(i.id)
+              : expandedVariants.add(i.id);
+            render();
+          };
+          tr.ondragstart = (e) => {
+            drag = selected.has(i.id) ? [...selected] : [i.id];
+            e.dataTransfer.setData("text/plain", drag.join(","));
+          };
+          let review = document.createElement("button");
+          review.textContent = i.review || "Needs review";
+          review.onclick = () => bulk([i]);
+          tr.cells[3].append(document.createElement("br"), review);
+          body.append(tr);
+          if (expandedVariants.has(i.id)) renderVariants(body, i);
+        }
+        for (let g of [...db.groups, null]) {
+          let members = slice.filter((i) => i.group === g);
+          if (
+            !members.length &&
+            !(
+              g &&
+              filter === "all" &&
+              !q &&
+              !page &&
+              !db.items.some((i) => i.group === g)
+            )
+          )
+            continue;
+          let tr = document.createElement("tr");
+          tr.className = "group";
+          tr.innerHTML = `<td colspan="10">${collapsed.has(g) ? "▸" : "▾"}　${esc(label(g) || "Ungrouped options")}　<span class="muted">${members.length} options</span></td>`;
+          tr.onclick = () => {
+            collapsed.has(g) ? collapsed.delete(g) : collapsed.add(g);
+            render();
+          };
+          if (g) {
+            droppable(tr, "group", g);
+            let sel = document.createElement("select");
+            for (let type of [
+              "Product with swatches",
+              "Material gallery",
+              "Standard list",
+              "Image cards",
+              "Dropdown",
+            ]) {
+              let o = document.createElement("option");
+              o.textContent = type;
+              o.selected = type === (db.groupDisplay?.[g] || "Image cards");
+              sel.append(o);
+            }
+            sel.title = "Customer display type";
+            sel.onclick = (e) => e.stopPropagation();
+            sel.onchange = () =>
+              change(() => {
+                db.groupDisplay = { ...db.groupDisplay, [g]: sel.value };
+              });
+            tr.firstElementChild.append(sel);
+            const p = document.createElement("span");
+            p.className = "thumb";
+            p.style.display = "inline-grid";
+            p.textContent = "＋";
+            thumbnail(p, db.entities[g]);
+            tr.firstElementChild.prepend(p);
+          }
+          body.append(tr);
+          if (!collapsed.has(g)) members.forEach(row);
+        }
+        if (!visible.length)
+          c.insertAdjacentHTML(
+            "beforeend",
+            '<div class="empty">No matching options</div>',
+          );
+      }
+
+      function variantId() {
+        return (
+          globalThis.crypto?.randomUUID?.() ||
+          Date.now().toString(36) + Math.random().toString(36).slice(2)
+        );
+      }
+      function renderVariants(body, i) {
+        let vs = i.variants || [];
+        vs.forEach((v, index) => {
+          let tr = document.createElement("tr");
+          tr.className = "variant";
+          tr.draggable = true;
+          tr.innerHTML = `<td class="grip">⠿</td><td>↳</td><td><div class="thumb">＋</div></td><td class="muted">Variant ${index + 1}</td><td><input type="text" placeholder="Variant name" value="${esc(v.name)}"></td><td><input type="text" placeholder="Optional description" value="${esc(v.description || "")}"></td><td colspan="2" class="muted"><label><input type=checkbox ${v.active === false ? "" : "checked"}> Active</label> · Inherits parent</td><td><button title="Move up">↑</button> <button title="Move down">↓</button></td><td><button class="danger">Delete</button></td>`;
+          thumbnail(tr.querySelector(".thumb"), v, i);
+          let fields = tr.querySelectorAll("input");
+          fields[2].onchange = (e) =>
+            change(() => (v.active = e.target.checked));
+          fields[0].onchange = (e) => change(() => (v.name = e.target.value));
+          fields[1].onchange = (e) =>
+            change(() => (v.description = e.target.value));
+          let bs = tr.querySelectorAll("button");
+          bs[0].disabled = index === 0;
+          bs[1].disabled = index === vs.length - 1;
+          bs[0].onclick = () =>
+            change(() => {
+              [vs[index - 1], vs[index]] = [vs[index], vs[index - 1]];
+            });
+          bs[1].onclick = () =>
+            change(() => {
+              [vs[index + 1], vs[index]] = [vs[index], vs[index + 1]];
+            });
+          bs[2].onclick = () => {
+            if (confirm("Delete variant " + v.name + "?"))
+              change(() => vs.splice(index, 1));
+          };
+          tr.ondragstart = (e) => {
+            drag = [];
+            variantDrag = { parent: i.id, index };
+            e.dataTransfer.setData("text/plain", "variant");
+          };
+          tr.ondragend = () => (variantDrag = null);
+          tr.ondragover = (e) => {
+            if (variantDrag?.parent === i.id) e.preventDefault();
+          };
+          tr.ondrop = (e) => {
+            if (variantDrag?.parent !== i.id) return;
+            e.preventDefault();
+            e.stopPropagation();
+            let from = variantDrag.index;
+            variantDrag = null;
+            if (from !== index)
+              change(() => vs.splice(index, 0, vs.splice(from, 1)[0]));
+          };
+          body.append(tr);
+        });
+        let bar = document.createElement("tr");
+        bar.className = "variantbar";
+        bar.innerHTML =
+          '<td colspan="10"><button>＋ Add variant</button> <button>Upload variant images</button> <button>Copy variants from another option</button> <span class="muted">Same option number and price · no additional charge</span></td>';
+        let b = bar.querySelectorAll("button");
+        b[0].onclick = () => {
+          let name = prompt("Variant name");
+          if (name?.trim())
+            change(() => {
+              (i.variants ??= []).push({
+                id: variantId(),
+                name: name.trim(),
+                description: "",
+                image: "",
+              });
+            });
+        };
+        b[1].onclick = () => bulkVariantImages(i);
+        b[2].onclick = () => copyVariants(i);
+        body.append(bar);
+      }
+      function copyVariants(i) {
+        let sources = db.items.filter((x) => x !== i && x.variants?.length);
+        if (!sources.length)
+          return alert("No other options have variants yet.");
+        modal(
+          '<h2>Copy variants</h2><p>Append variants from another option. Existing variants with matching names are skipped.</p><select id="variantSource">' +
+            sources
+              .map(
+                (x, n) =>
+                  `<option value="${n}">${esc(x.id + " — " + x.name)} (${x.variants.length})</option>`,
+              )
+              .join("") +
+            '</select><footer><button onclick="closeModal()">Cancel</button><button id="copyV" class="primary">Copy variants</button></footer>',
+        );
+        $("copyV").onclick = () => {
+          let source = sources[Number($("variantSource").value)];
+          closeModal();
+          change(() => {
+            let dest = (i.variants ??= []);
+            for (let v of source.variants)
+              if (
+                !dest.some(
+                  (x) =>
+                    x.name.trim().toLowerCase() === v.name.trim().toLowerCase(),
+                )
+              )
+                dest.push({ ...v, id: variantId() });
+          });
+        };
+      }
+      function bulkVariantImages(i) {
+        modal(
+          '<h2>Upload variant images</h2><p>Each image creates a variant named after its filename. Matching variant names receive a replacement image.</p><input type="file" id="variantFiles" multiple accept="image/*"><footer><button onclick="closeModal()">Cancel</button><button id="uploadV" class="primary">Upload</button></footer>',
+        );
+        $("uploadV").onclick = async () => {
+          let files = [...$("variantFiles").files];
+          if (!files.length) return;
+          $("uploadV").disabled = true;
+          uploading = true;
+          let entries = [],
+            failed = 0;
+          for (let f of files) {
+            try {
+              $("uploadV").textContent =
+                files.indexOf(f) + 1 + " / " + files.length;
+              entries.push({
+                name: f.name.replace(/\.[^.]+$/, ""),
+                image: await readVariantImage(f),
+              });
+            } catch (e) {
+              failed++;
+            }
+          }
+          closeModal();
+          uploading = false;
+          if (entries.length)
+            change(() => {
+              let dest = (i.variants ??= []);
+              for (let v of entries) {
+                let old = dest.find(
+                  (x) =>
+                    x.name.trim().toLowerCase() === v.name.trim().toLowerCase(),
+                );
+                if (old) old.image = v.image;
+                else dest.push({ ...v, id: variantId(), description: "" });
+              }
+            });
+          if (failed) alert(failed + " image(s) could not be read.");
+        };
+      }
+
+      function newGroup() {
+        createEntity("groups");
+      }
+      function groupDialog(ids) {
+        if (!ids.length) return alert("Select options first.");
+        modal(
+          "<h2>Assign product group</h2><p>Assigning " +
+            ids.length +
+            ' option(s) to the selected group.</p><select id="gsel"><option value="">Ungrouped</option>' +
+            db.groups
+              .map((g) => `<option value="${esc(g)}">${esc(label(g))}</option>`)
+              .join("") +
+            '</select><footer><button onclick="closeModal()">Cancel</button><button class="primary" id="apply">Assign ' +
+            ids.length +
+            " option(s)</button></footer>",
+        );
+        $("apply").onclick = () => {
+          let g = $("gsel").value;
+          closeModal();
+          assign(ids, "group", g || null);
+        };
+      }
+      function roomDialog(ids) {
+        if (!ids.length) return alert("Select options first.");
+        const chosen = new Set(ids);
+        let list = db.items.filter((i) => chosen.has(i.id));
+        modal(
+          "<h2>Assign rooms</h2><p>Choose rooms to add or remove from " +
+            ids.length +
+            ' option(s).</p><div class="roomgrid">' +
+            db.rooms
+              .map(
+                (r) =>
+                  `<label><input type="checkbox" value="${esc(r)}" ${list.length === 1 && roomsFor(list[0]).includes(r) ? "checked" : ""}> ${esc(label(r))}</label>`,
+              )
+              .join("") +
+            '</div><select id="mode"><option value="' +
+            (list.length === 1 ? "replace" : "add") +
+            '">' +
+            (list.length === 1 ? "Replace assignments" : "Add selected rooms") +
+            '</option><option value="remove">Remove selected rooms</option><option value="replace">Replace all assignments</option></select><footer><button onclick="closeModal()">Cancel</button><button class="primary" id="apply">Apply</button></footer>',
+        );
+        $("apply").onclick = () => {
+          let rs = [...$("dialog").querySelectorAll("input:checked")].map(
+              (x) => x.value,
+            ),
+            m = $("mode").value;
+          closeModal();
+          change(() =>
+            list.forEach((i) => {
+              i.rooms =
+                m === "replace"
+                  ? rs
+                  : m === "remove"
+                    ? roomsFor(i).filter((r) => !rs.includes(r))
+                    : [...new Set([...roomsFor(i), ...rs])];
+              i.override = true;
+            }),
+          );
+        };
+      }
+      function demo() {
+        change(() => {
+          let g = entity(db, "groups", "Moen Sleek"),
+            h = entity(db, "groups", "Moen Genta");
+          db.items = [
+            "Sleek Chrome",
+            "Sleek Matte Black",
+            "Sleek Stainless",
+            "Sleek Chrome",
+            "Genta Chrome",
+            "Genta Matte Black",
+            "Genta Bath 2",
+            "Align Brushed Gold",
+          ].map((n, i) => ({
+            id: String(10001 + i),
+            name: "Moen " + n,
+            group: i < 3 ? g : i === 4 || i === 5 ? h : null,
+            rooms: i < 3 ? [db.rooms[0]] : [],
+            image: "",
+          }));
+        });
+      }
+      function csvParse(text) {
+        let rows = [],
+          row = [],
+          v = "",
+          quoted = false;
+        for (let i = 0; i < text.length; i++) {
+          let c = text[i];
+          if (c === '"') {
+            if (quoted && text[i + 1] === '"') {
+              v += '"';
+              i++;
+            } else quoted = !quoted;
+          } else if (c === "," && !quoted) {
+            row.push(v);
+            v = "";
+          } else if (c === "\n" && !quoted) {
+            row.push(v.replace(/\r$/, ""));
+            rows.push(row);
+            row = [];
+            v = "";
+          } else v += c;
+        }
+        if (v || row.length) {
+          row.push(v.replace(/\r$/, ""));
+          rows.push(row);
+        }
+        return rows;
+      }
+      function optionKey(v) {
+        return String(v ?? "")
+          .replace(/^\uFEFF/, "")
+          .trim()
+          .toUpperCase();
+      }
+      function collectImport(rows, existing) {
+        let seen = new Set(existing.map((i) => optionKey(i.id))),
+          added = [],
+          duplicates = 0,
+          invalid = 0;
+        for (let r of rows) {
+          let id = String(r[0] ?? "")
+              .replace(/^\uFEFF/, "")
+              .trim(),
+            name = String(r[1] ?? "").trim(),
+            description = String(r[2] ?? "").trim();
+          if (!id && !name && !description) continue;
+          if (
+            /^(option\s*(number|no\.?|#|id)|option|optionnumber)$/i.test(id) &&
+            /name|description|desc/i.test(name + " " + description)
+          )
+            continue;
+          if (!id || !name) {
+            invalid++;
+            continue;
+          }
+          let key = optionKey(id);
+          if (seen.has(key)) {
+            duplicates++;
+            continue;
+          }
+          seen.add(key);
+          added.push({
+            id,
+            name,
+            description,
+            group: null,
+            rooms: [],
+            image: "",
+          });
+        }
+        return { added, duplicates, invalid };
+      }
+      function mapImport(rows) {
+        let result = collectImport(rows, db.items);
+        if (result.added.length) change(() => db.items.push(...result.added));
+        modal(
+          "<h2>Import complete</h2><p><b>" +
+            result.added.length +
+            "</b> new options added</p><p><b>" +
+            result.duplicates +
+            "</b> duplicate options skipped</p><p><b>" +
+            result.invalid +
+            '</b> incomplete rows skipped</p><p class="muted">Existing options and configurations were not changed.</p><footer><button class="primary" onclick="closeModal()">Done</button></footer>',
+        );
+      }
+      $("import").onchange = async (e) => {
+        let f = e.target.files[0];
+        if (!f) return;
+        try {
+          if (f.size > 25000000)
+            throw Error("Maximum spreadsheet size is 25 MB");
+          if (/\.csv$/i.test(f.name)) {
+            const csv = await f.text();
+            if (csv.includes("\0")) throw Error("Invalid CSV");
+            mapImport(csvParse(csv));
+          } else {
+            if (!window.XLSX)
+              throw Error(
+                "Excel reader unavailable. Connect to internet or save as CSV.",
+              );
+            const bytes = new Uint8Array(await f.arrayBuffer());
+            if (
+              !/\.xlsx?$/i.test(f.name) ||
+              ![
+                [80, 75, 3, 4],
+                [208, 207, 17, 224],
+                [9, 8],
+              ].some((sig) => sig.every((v, n) => v === bytes[n]))
+            )
+              throw Error("Invalid Excel file");
+            let w = XLSX.read(bytes, { type: "array", sheetRows: 100001 });
+            if (w.SheetNames.some((n) => w.Sheets[n]["!fullref"]))
+              throw Error("Split sheets over 100,000 rows");
+            if (w.SheetNames.length === 1)
+              mapImport(
+                XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]], {
+                  header: 1,
+                  raw: false,
+                  defval: "",
+                }),
+              );
+            else {
+              modal(
+                '<h2>Select worksheet</h2><select id="sheet">' +
+                  w.SheetNames.map((n) => `<option>${esc(n)}</option>`).join(
+                    "",
+                  ) +
+                  '</select><footer><button onclick="closeModal()">Cancel</button><button id="apply">Continue</button></footer>',
+              );
+              $("apply").onclick = () => {
+                let n = $("sheet").value;
+                closeModal();
+                mapImport(
+                  XLSX.utils.sheet_to_json(w.Sheets[n], {
+                    header: 1,
+                    raw: false,
+                    defval: "",
+                  }),
+                );
+              };
+            }
+          }
+        } catch (err) {
+          alert(err.message);
+        }
+        e.target.value = "";
+      };
+      $("search").oninput = () => {
+        page = 0;
+        render();
+      };
+    </script>
+    <script src="/catalog-cloud.js"></script>
+    <script>
+      start();
+    </script>
+  </body>
+</html>
