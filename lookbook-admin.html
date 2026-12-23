@@ -307,6 +307,73 @@
       #status {
         max-width: 55%;
       }
+      .paths {
+        max-width: 1200px;
+        margin: auto;
+        color: #1c334a;
+      }
+      .paths h2,
+      .paths h3 {
+        margin: 8px 0;
+      }
+      .paths p,
+      .paths details {
+        color: #526277;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .pathGrid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+        gap: 16px;
+      }
+      .pathGrid section,
+      .paths article,
+      .guide {
+        background: white;
+        border: 1px solid #d9e1ea;
+        border-radius: 10px;
+        padding: 16px;
+        min-width: 0;
+      }
+      .paths article,
+      .guide {
+        margin: 12px 0;
+        background: #f3f7fb;
+      }
+      .pathRow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border-bottom: 1px solid #e8edf1;
+        padding: 6px 0;
+        overflow-wrap: anywhere;
+      }
+      .pathRow[draggable] {
+        cursor: grab;
+      }
+      .paths button {
+        margin: 2px;
+      }
+      .paths select,
+      .paths input {
+        width: 100%;
+        min-width: 0;
+        margin: 5px 0;
+      }
+      .paths select[hidden],
+      .paths input[hidden] {
+        display: none;
+      }
+      #pathList {
+        margin: 18px 0;
+      }
+      .paths .pathRow button {
+        padding: 5px 10px;
+      }
+      .paths article {
+        overflow-wrap: anywhere;
+      }
     </style>
   </head>
   <body>
@@ -341,7 +408,8 @@
       ><button id="assignRooms" onclick="roomDialog([...selected])">
         Assign rooms</button
       ><button onclick="groupDialog([...selected])">Group selected</button
-      ><button onclick="ruleDialog()">＋ Rule</button
+      ><button onclick="goRules()">Order &amp; rules</button
+      ><button onclick="pathEditor()">＋ Rule</button
       ><button onclick="backup()">Backup</button
       ><button onclick="document.getElementById('restore').click()">
         Restore</button
@@ -558,7 +626,7 @@
         };
         for (const [key, [name, test]] of Object.entries(checks))
           folder(name, key, db.items.filter(test).length);
-        folder("Rules", "rules", db.rules.length);
+        folder("Order & rules", "rules", db.rules.length);
         heading("Product groups");
         db.groups.forEach((g) =>
           folder(
@@ -595,7 +663,7 @@
           .join("");
         let c = $("content");
         c.innerHTML = "";
-        if (filter === "rules") return showRules(c);
+        if (filter === "rules") return rulesPage(c);
         let q = $("search").value.toLowerCase();
         let visible = db.items.filter(
           (i) =>
@@ -615,7 +683,10 @@
               filter === "g:" + i.group ||
               roomsFor(i).some((r) => filter === "r:" + r)),
         );
-        const order = new Map([...db.groups, null].map((g, n) => [g, n]));
+        const currentGroups = orderedGroups(
+          filter.startsWith("r:") ? filter.slice(2) : "",
+        );
+        const order = new Map([...currentGroups, null].map((g, n) => [g, n]));
         visible.sort(
           (a, b) =>
             (order.get(a.group) ?? db.groups.length) -
@@ -702,7 +773,7 @@
           let buttons = tr.querySelectorAll("button");
           buttons[0].onclick = () => groupDialog([i.id]);
           buttons[1].onclick = () => roomDialog([i.id]);
-          buttons[2].onclick = () => ruleDialog(i.id);
+          buttons[2].onclick = () => pathEditor([i.id]);
           const inline = document.createElement("details");
           inline.innerHTML = "<summary>Quick edit</summary>";
           inline.ontoggle = () => {
@@ -751,7 +822,7 @@
           body.append(tr);
           if (expandedVariants.has(i.id)) renderVariants(body, i);
         }
-        for (let g of [...db.groups, null]) {
+        for (let g of [...currentGroups, null]) {
           let members = slice.filter(
             (i) => (order.has(i.group) ? i.group : null) === g,
           );
@@ -1884,9 +1955,11 @@
       <div id="stage"></div>
     </div>
     <script>
-      let viewing = null;
+      let viewing = null,
+        trial = null;
       const choiceKey = "studioPreviewChoice:";
       function readChoice(id) {
+        if (trial) return trial.get(id);
         try {
           return JSON.parse(localStorage.getItem(choiceKey + id));
         } catch {
@@ -1894,6 +1967,17 @@
         }
       }
       function saveChoice(item, variant, remove = false) {
+        if (trial) {
+          if (remove) trial.delete(item.id);
+          else
+            trial.set(item.id, {
+              optionNumber: item.id,
+              variantId: variant?.id,
+              variantName: variant?.name,
+            });
+          return true;
+        }
+
         try {
           if (remove) localStorage.removeItem(choiceKey + item.id);
           else
@@ -1970,10 +2054,20 @@
         viewing = null;
         $("previewPane").hidden = true;
         $("tier").selectedIndex = 0;
+        if (trial) {
+          trial = null;
+          document.querySelector(".layout").inert = false;
+          document.querySelector(".toolbar").inert = false;
+          $("closePreview").textContent = "Close";
+          $("dialog").showModal();
+        }
       }
       $("closePreview").onclick = closePreview;
       document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && !$("dialog").open) closePreview();
+        if (e.key === "Escape" && !$("dialog").open) {
+          if (trial) e.preventDefault();
+          closePreview();
+        }
       });
       $("screenSize").onchange = fitPreview;
       $("tier").onchange = () => {
@@ -1997,7 +2091,10 @@
           group = state.kind === "group",
           id = state.id;
         const items = db.items.filter((i) =>
-          group ? i.group === id : i.id === id,
+          group
+            ? i.group === id &&
+              (!state.step?.room || roomsFor(i).includes(state.step.room))
+            : i.id === id,
         );
         if (group) items.sort(byPrice);
         if (group ? !db.groups.includes(id) : !items.length)
@@ -2041,7 +2138,19 @@
             .map((v, n) => tile(key, n, n === active, render(v, n)))
             .join("") +
           "</div>";
-        let html = "<section>",
+        const upcoming = item ? nextSteps(state, item).queue : [];
+        const offer = state.step?.upgrade;
+        let html =
+            "<section>" +
+            (offer
+              ? '<div class="guide"><b>Optional upgrade</b><p>' +
+                esc(flowName(state.step.from)) +
+                '</p><button data-skip="1">Keep current selection</button></div>'
+              : state.step
+                ? '<div class="guide">Guided preview · ' +
+                  esc(flowName(state.id)) +
+                  ' <button data-skip="1">Skip</button></div>'
+                : ""),
           picker = "";
         if (group) {
           html += "<h2>" + esc(label(id)) + "</h2>";
@@ -2204,8 +2313,21 @@
                 " · Remove"
               : variants.length
                 ? "Choose a variant to save"
-                : "Save this option") +
+                : offer
+                  ? "Add upgrade"
+                  : upcoming.length
+                    ? "Save and continue"
+                    : "Save this option") +
             "</button></div></div>";
+          if (selected && (upcoming.length || state.step))
+            html +=
+              '<button class="choose" data-forward="1">' +
+              (upcoming.length
+                ? "Continue to " + esc(flowName(upcoming[0].id))
+                : "Finish preview") +
+              "</button>";
+          if (!selected && upcoming.length)
+            html += "<p>Next · " + esc(flowName(upcoming[0].id)) + "</p>";
           if (warnings.length)
             html +=
               '<div class="warnings">Catalog checks · ' +
@@ -2252,6 +2374,7 @@
           const b = e.target.closest("button");
           if (!b) return;
           const d = b.dataset;
+          if (d.skip || d.forward) return advancePath(state, item, !!d.skip);
           if (d.step) {
             pick(
               (items.indexOf(item) + Number(d.step) + items.length) %
@@ -2273,13 +2396,409 @@
             state.photo = 0;
           }
           if (d.photo !== undefined) state.photo = +d.photo;
-          if (d.choose) saveChoice(item, variant, !!selected);
+          if (
+            d.choose &&
+            saveChoice(item, variant, !!selected) &&
+            !selected &&
+            (upcoming.length || state.step)
+          )
+            return advancePath(state, item);
           drawPreview();
         };
       }
     </script>
     <script src="/catalog-cloud.js"></script>
     <script>
+      let orderRoom = "",
+        orderTab = "rooms";
+      const flowName = (id) =>
+        db.groups.includes(id)
+          ? label(id)
+          : (db.items.find((i) => i.id === id)?.name || "Missing option") +
+            " · " +
+            id;
+      const flowExists = (id) =>
+        db.items.some((i) => i.id === id || i.group === id);
+      function orderedGroups(room) {
+        const ids = room
+          ? db.groups.filter((g) =>
+              db.items.some((i) => i.group === g && roomsFor(i).includes(room)),
+            )
+          : db.groups;
+        const first = room ? db.entities[room]?.groupOrder || [] : [];
+        return [...new Set([...first.filter((g) => ids.includes(g)), ...ids])];
+      }
+      function goRules() {
+        selected.clear();
+        filter = "rules";
+        page = 0;
+        $("search").value = "";
+        render();
+        $("content").scrollTop = 0;
+      }
+      function orderRows(host, ids, name, move, remove) {
+        host.replaceChildren();
+        ids.forEach((id, n) => {
+          const row = document.createElement("div");
+          row.className = "pathRow";
+          row.innerHTML =
+            '<span class="muted">' +
+            (n + 1) +
+            '</span><span style="flex:1">' +
+            esc(name(id)) +
+            "</span>";
+          function control(title, text, to) {
+            const b = document.createElement("button");
+            b.textContent = text;
+            b.title = title;
+            b.setAttribute("aria-label", title + " " + name(id));
+            b.disabled = to < 0 || to >= ids.length;
+            b.onclick = () => (to === undefined ? remove(n) : move(n, to));
+            row.append(b);
+          }
+          control("Move up", "↑", n - 1);
+          control("Move down", "↓", n + 1);
+          if (remove) control("Remove", "×");
+          row.draggable = true;
+          row.ondragstart = (e) =>
+            e.dataTransfer.setData("text/plain", host.id + "-" + n);
+          row.ondragover = (e) => e.preventDefault();
+          row.ondrop = (e) => {
+            e.preventDefault();
+            const from = e.dataTransfer.getData("text/plain");
+            if (from.startsWith(host.id + "-")) {
+              const a = Number(from.slice(host.id.length + 1));
+              if (ids[a] && a !== n) move(a, n);
+            }
+          };
+          host.append(row);
+        });
+      }
+      function moveStep(list, a, b) {
+        list.splice(b, 0, ...list.splice(a, 1));
+      }
+      function rulesPage(c) {
+        if (!db.rooms.includes(orderRoom)) orderRoom = "";
+        c.innerHTML = `<div class="paths"><div class="pathRow"><h2 style="flex:1">Order & rules</h2><button id="advancedRule">Advanced rule</button><button class="primary" id="addPath">＋ New rule</button></div>
+ <div class="pathGrid"><section><h3>Lookbook order</h3><p>Drag a row or use the arrows. Changes save automatically.</p>
+ <select id="orderMode" aria-label="Order by"><option value="rooms">Rooms</option><option value="groups">Product groups</option></select>
+ ${selectList("orderScope", ["", ...db.rooms], orderRoom)}
+ <button id="runOrder">Preview group order</button><div id="orderList"></div></section>
+ <section><h3>After a selection</h3><p>Guide the next choices or offer an optional upgrade. Try a starting point and adjust it before saving.</p>
+ <div id="templates"></div><div id="pathList"></div>
+ <details><summary>Advanced rules (${db.rules.filter((r) => !r.steps).length})</summary><div id="advancedList"></div></details></section></div></div>`;
+        $("orderMode").value = orderTab;
+        $("orderScope").options[0].text = "All groups";
+        $("orderScope").setAttribute("aria-label", "Order groups in a room");
+        $("orderMode").onchange = (e) => {
+          orderTab = e.target.value;
+          drawOrder();
+        };
+        $("orderScope").onchange = (e) => {
+          orderRoom = e.target.value;
+          drawOrder();
+        };
+        function drawOrder() {
+          const rooms = orderTab === "rooms",
+            room = rooms ? "" : orderRoom;
+          $("orderScope").hidden = rooms;
+          const ids = rooms ? [...db.rooms] : orderedGroups(room);
+          $("runOrder").hidden = rooms || !ids.some(flowExists);
+          $("runOrder").onclick = () => {
+            const queue = ids.filter(flowExists).map((id) => ({ id, room }));
+            openStep(queue.shift(), queue, []);
+          };
+          orderRows($("orderList"), ids, label, (a, b) => {
+            const top = $("content").scrollTop;
+            change(() => {
+              moveStep(ids, a, b);
+              if (rooms) db.rooms = ids;
+              else if (room) db.entities[room].groupOrder = ids;
+              else db.groups = ids;
+            });
+            $("content").scrollTop = top;
+          });
+          if (!ids.length)
+            $("orderList").textContent = "No groups assigned yet.";
+        }
+        drawOrder();
+        $("addPath").onclick = () => pathEditor();
+        $("advancedRule").onclick = () => ruleDialog();
+        function btn(el, text, fn) {
+          const b = document.createElement("button");
+          b.textContent = text;
+          b.onclick = fn;
+          el.append(b);
+        }
+        const appliances = [
+          "Cooktops",
+          "Built-in Ovens",
+          "Vent Hoods & Microwaves",
+          "Dishwashers",
+          "Refrigerators",
+        ]
+          .map((n) => db.groups.find((g) => label(g) === n))
+          .filter(flowExistsSafe);
+        function flowExistsSafe(id) {
+          return !!id && flowExists(id);
+        }
+        for (const [name, sources, steps, upgrade] of [
+          ["Built-in kitchen", ["2019247", "2019248"], appliances, false],
+          ["Group 3 brick", ["2019184"], ["2019188"], true],
+        ]) {
+          const valid = sources.filter(flowExists);
+          if (valid.length && steps.length && steps.every(flowExists))
+            btn($("templates"), name, () =>
+              pathEditor(valid, null, steps, upgrade),
+            );
+        }
+        const simple = db.rules.filter((r) => r.steps);
+        if (!simple.length) $("pathList").textContent = "No guided rules yet.";
+        for (const r of simple) {
+          const row = document.createElement("article");
+          row.innerHTML =
+            "<b>" +
+            esc(flowName(r.source)) +
+            "</b><p>" +
+            (r.action === "Upgrade" ? "Offer upgrade · " : "Next · ") +
+            r.steps.map((x) => esc(flowName(x))).join(" → ") +
+            "</p>";
+          if (![r.source, ...r.steps].every(flowExists))
+            row.append("Missing or empty step. Edit this rule. ");
+          if (r.enabled !== false)
+            row.append(
+              previewButton(
+                db.groups.includes(r.source) ? "group" : "option",
+                r.source,
+              ),
+            );
+          btn(row, "Edit", () => pathEditor([r.source], r));
+          btn(row, r.enabled === false ? "Enable" : "Pause", () => {
+            if (
+              r.enabled === false &&
+              simple.some(
+                (x) => x !== r && x.source === r.source && x.enabled !== false,
+              )
+            )
+              return alert("Pause the other path for this choice first.");
+            change(() => (r.enabled = r.enabled === false));
+          });
+          btn(row, "Delete", () => {
+            if (confirm("Delete this guided rule?"))
+              change(() => db.rules.splice(db.rules.indexOf(r), 1));
+          });
+          $("pathList").append(row);
+        }
+        showRules($("advancedList"));
+      }
+      function pathEditor(
+        sources = [],
+        old = null,
+        initial = [],
+        upgrade = false,
+      ) {
+        let steps = [...(old?.steps || initial)];
+        const choices = [
+          ...db.groups.filter(flowExists),
+          ...db.items.map((i) => i.id),
+        ];
+        modal(`<div class="paths"><h2>${old ? "Edit" : "New"} guided rule</h2>
+ <b>When someone chooses</b><div id="sources"></div>
+ <input type="search" id="findSource" placeholder="Search groups, products or numbers"><select id="fromPath" aria-label="Add a starting choice"></select>
+ <p><b>What happens next?</b></p><select id="pathType"><option value="Next">Show these choices in order</option><option value="Upgrade">Offer an optional upgrade</option></select>
+ <div id="steps"></div><input type="search" id="findTarget" placeholder="Find the next group or option"><select id="toPath" aria-label="Add next choice"></select>
+ <p id="pathHelp"></p><footer><button onclick="closeModal()">Cancel</button><button id="tryPath">Try it</button><button class="primary" id="savePath">Save rule</button></footer></div>`);
+        $("dialog").scrollTop = 0;
+        $("pathType").value = old?.action || (upgrade ? "Upgrade" : "Next");
+        function picker(search, select, arr) {
+          function fill() {
+            const terms = $(search).value.toLowerCase().trim().split(/\s+/);
+            $(select).replaceChildren(
+              new Option(
+                arr === sources
+                  ? "＋ Add starting choice"
+                  : "＋ Add next choice",
+                "",
+              ),
+            );
+            for (const id of choices) {
+              const text =
+                (db.groups.includes(id) ? "Group · " : "") + flowName(id);
+              if (
+                terms.every((t) => text.toLowerCase().includes(t)) &&
+                !sources.includes(id) &&
+                !steps.includes(id)
+              )
+                $(select).add(new Option(text, id));
+            }
+            if ($(select).length === 1)
+              $(select).options[0].text = "No matches";
+          }
+          $(search).oninput = fill;
+          $(select).onchange = () => {
+            if ($(select).value) {
+              arr.push($(select).value);
+              $(search).value = "";
+              draw();
+            }
+          };
+          fill();
+        }
+        function draw() {
+          const optional = $("pathType").value === "Upgrade";
+          for (const [host, list] of [
+            ["sources", sources],
+            ["steps", steps],
+          ])
+            orderRows(
+              $(host),
+              list,
+              flowName,
+              (a, b) => {
+                moveStep(list, a, b);
+                draw();
+              },
+              (n) => {
+                list.splice(n, 1);
+                draw();
+              },
+            );
+          picker("findSource", "fromPath", sources);
+          picker("findTarget", "toPath", steps);
+          $("findTarget").hidden = $("toPath").hidden =
+            optional && steps.length >= 1;
+          $("pathHelp").textContent =
+            (optional
+              ? "Offer one upgrade. The original selection stays saved if skipped."
+              : "Each selected product leads to the next step.") +
+            (sources.length > 1
+              ? " Each starting choice gets its own rule."
+              : "");
+        }
+        $("pathType").onchange = draw;
+        draw();
+        function build() {
+          const action = $("pathType").value;
+          if (
+            !sources.length ||
+            !steps.length ||
+            ![...sources, ...steps].every(flowExists)
+          )
+            return alert(
+              "Choose a starting item and a next step with products.",
+            );
+          if (action === "Upgrade" && steps.length !== 1)
+            return alert("Keep one upgrade step.");
+          if (
+            sources.some((s) =>
+              steps.some((t) =>
+                db.items.some(
+                  (i) =>
+                    [i.id, i.group].includes(s) && [i.id, i.group].includes(t),
+                ),
+              ),
+            )
+          )
+            return alert(
+              "Choose a different destination from the starting product.",
+            );
+          return sources.map((source) => ({
+            source,
+            action,
+            steps: [...steps],
+            target: steps[0],
+            condition: "is selected",
+            scope: "Entire home",
+            enabled: old?.enabled !== false,
+          }));
+        }
+        $("savePath").onclick = () => {
+          const rules = build();
+          if (!rules) return;
+          if (
+            rules.some(
+              (r) =>
+                r.enabled &&
+                db.rules.some(
+                  (x) =>
+                    x !== old &&
+                    x.steps &&
+                    x.enabled !== false &&
+                    x.source === r.source,
+                ),
+            )
+          )
+            return alert(
+              "A starting choice already has a rule. Edit or pause it first.",
+            );
+          closeModal();
+          change(() => {
+            if (old) db.rules.splice(db.rules.indexOf(old), 1);
+            db.rules.push(...rules);
+          });
+        };
+        $("tryPath").onclick = () => {
+          const rules = build();
+          if (!rules) return;
+          closeModal();
+          trial = new Map();
+          document.querySelector(".layout").inert = true;
+          document.querySelector(".toolbar").inert = true;
+          $("closePreview").textContent = "Back to rule";
+          openStep({ id: rules[0].source }, [], [], rules[0]);
+        };
+      }
+      function openStep(step, queue, seen, draft) {
+        viewing = {
+          kind: db.groups.includes(step.id) ? "group" : "option",
+          id: step.id,
+          photo: 0,
+          step,
+          queue,
+          seen,
+          draft,
+        };
+        $("previewPane").hidden = false;
+        $("previewPane").scrollTop = 0;
+        fitPreview();
+        drawPreview();
+      }
+      function nextSteps(state, item, skip = false) {
+        const seen = [...(state.seen || []), state.id, item.id];
+        const find = (id) =>
+          db.rules.find(
+            (r) => r.steps && r.enabled !== false && r.source === id,
+          );
+        const rule =
+          skip || state.step?.upgrade
+            ? null
+            : state.draft || find(item.id) || find(item.group);
+        const queue = (state.queue || []).slice();
+        if (rule)
+          queue.unshift(
+            ...rule.steps.map((id) => ({
+              id,
+              upgrade: rule.action === "Upgrade",
+              from: item.id,
+            })),
+          );
+        return {
+          queue: queue.filter((x) => {
+            if (seen.includes(x.id) || !flowExists(x.id)) return false;
+            seen.push(x.id);
+            return true;
+          }),
+          visited: [...(state.seen || []), state.id, item.id],
+        };
+      }
+      function advancePath(state, item, skip = false) {
+        const { queue, visited } = nextSteps(state, item, skip);
+        if (queue.length) openStep(queue.shift(), queue, visited);
+        else if (state.step) {
+          closePreview();
+        } else drawPreview();
+      }
+
       start();
     </script>
   </body>

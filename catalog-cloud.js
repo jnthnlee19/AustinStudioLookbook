@@ -635,7 +635,9 @@ function roomsFor(i) {
 function related(i) {
   return db.rules.filter(
     (r) =>
-      [i.id, i.group].includes(r.source) || [i.id, i.group].includes(r.target),
+      [i.id, i.group].includes(r.source) ||
+      [i.id, i.group].includes(r.target) ||
+      r.steps?.some((x) => x === i.id || x === i.group),
   );
 }
 function selectList(id, values, current) {
@@ -696,7 +698,11 @@ function configure(type, id) {
   if (g) {
     $("groupPhoto").onclick = () => imageDialog(x);
     $("deleteGroup").onclick = () => {
-      if (db.rules.some((r) => [r.source, r.target].includes(id)))
+      if (
+        db.rules.some((r) =>
+          [r.source, r.target, ...(r.steps || [])].includes(id),
+        )
+      )
         return alert("Edit or delete referencing rules first.");
       if (!confirm("Ungroup all members and delete this group?")) return;
       closeModal();
@@ -872,6 +878,7 @@ function showRules(c) {
   c.innerHTML =
     "<h2>Dependency rules</h2><p>Saved for future use. Customer selections are unaffected.</p>";
   db.rules.forEach((r, n) => {
+    if (r.steps) return;
     let el = document.createElement("div");
     el.className = "rule";
     el.textContent = [
