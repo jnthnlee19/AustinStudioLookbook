@@ -1291,38 +1291,61 @@
       #stage .rail img {
         width: 56px;
         height: 52px;
-        object-fit: cover;
+        object-fit: contain;
         margin: auto;
       }
-      #stage .swatch img {
-        border-radius: 50%;
-        margin-bottom: 6px;
+      #stage .productNav {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 8px;
       }
-      #stage .cards,
-      #stage .materials {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(155px, 100%), 1fr));
-        gap: 10px;
-        max-height: 310px;
-        overflow: auto;
+      #stage .productNav small {
+        margin-right: auto;
       }
-      #stage .materials {
-        grid-template-columns: repeat(auto-fill, minmax(min(105px, 100%), 1fr));
+      #stage .productStrip {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x proximity;
+        padding: 2px 1px 10px;
+        position: relative;
       }
-      #stage .cards button,
-      #stage .materials button {
+      #stage .productStrip button {
+        flex: 0 0 138px;
+        scroll-snap-align: start;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        align-items: stretch;
+        min-width: 0;
+        padding: 8px;
         text-align: left;
         white-space: normal;
+        overflow-wrap: anywhere;
+        font-size: 13px;
       }
-      #stage .cards img,
-      #stage .materials img {
+      #stage .productStrip.materials button {
+        flex-basis: 110px;
+      }
+      #stage .productStrip.swatch button {
+        flex-basis: 96px;
+      }
+      #stage .productStrip img {
         width: 100%;
-        aspect-ratio: 1.45;
-        object-fit: cover;
-        margin-bottom: 7px;
+        height: 110px;
+        object-fit: contain;
+        background: white;
       }
-      #stage .materials img {
-        aspect-ratio: 1;
+      #stage .productStrip.materials img {
+        height: 90px;
+      }
+      #stage .productStrip.swatch img {
+        height: 74px;
+      }
+      #stage .productStrip button:focus-visible {
+        outline-offset: -3px;
       }
       #stage .list {
         display: grid;
@@ -1622,13 +1645,14 @@
             .map((v, n) => tile(key, n, n === active, render(v, n)))
             .join("") +
           "</div>";
-        let html = "<section>";
+        let html = "<section>",
+          picker = "";
         if (group) {
           html += "<h2>" + esc(label(id)) + "</h2>";
           if (!items.length)
             html += "<p>Assign options to this group to preview them.</p>";
           else if (type === "Dropdown")
-            html +=
+            picker +=
               '<select aria-label="Product" id="productPicker">' +
               items
                 .map(
@@ -1645,23 +1669,21 @@
                 )
                 .join("") +
               "</select>";
-          else if (type === "Product with swatches")
-            html += rail(
-              "item",
-              items,
-              items.indexOf(item),
-              (i) => img(photo(i)) + esc(i.name),
-            );
           else {
             const mode =
               type === "Standard list"
                 ? "list"
                 : type === "Material gallery"
                   ? "materials"
-                  : "cards";
-            html +=
+                  : type === "Product with swatches"
+                    ? "swatch"
+                    : "cards";
+            const at = items.indexOf(item);
+            if (mode !== "list" && items.length > 1)
+              picker += `<div class="productNav"><small>Product ${at + 1} of ${items.length}</small><button aria-label="Previous product" data-step="-1">←</button><button aria-label="Next product" data-step="1">→</button></div>`;
+            picker +=
               '<div class="' +
-              mode +
+              (mode === "list" ? "list" : "productStrip " + mode) +
               '">' +
               items
                 .map((i, n) =>
@@ -1728,7 +1750,9 @@
               '" aria-label="Next photo">→</button></div>';
           }
           html +=
-            "</div><div><small>Option " +
+            "</div><div>" +
+            picker +
+            "<small>Option " +
             esc(item.id) +
             '</small><span class="tierBadge">' +
             esc($("tier").value) +
@@ -1787,16 +1811,21 @@
               "</div>";
         }
         const scroll = [
-          ...stage.querySelectorAll(
-            ".rail,.cards,.materials,.list,.variantChoices",
-          ),
+          ...stage.querySelectorAll(".rail,.list,.variantChoices"),
         ].map((el) => [el.scrollLeft, el.scrollTop]);
         stage.innerHTML = html + "</section>";
         stage
-          .querySelectorAll(".rail,.cards,.materials,.list,.variantChoices")
+          .querySelectorAll(".rail,.list,.variantChoices")
           .forEach((el, n) => {
             if (scroll[n]) el.scrollTo(...scroll[n]);
           });
+        const activeProduct = stage.querySelector(
+          '.productStrip [aria-pressed="true"]',
+        );
+        if (activeProduct) {
+          const strip = activeProduct.parentElement;
+          strip.scrollLeft = activeProduct.offsetLeft;
+        }
         const activeThumb = stage.querySelector(
           '.rail [data-photo][aria-pressed="true"]',
         );
@@ -1821,6 +1850,16 @@
           const b = e.target.closest("button");
           if (!b) return;
           const d = b.dataset;
+          if (d.step) {
+            pick(
+              (items.indexOf(item) + Number(d.step) + items.length) %
+                items.length,
+            );
+            stage
+              .querySelector('[data-step="' + d.step + '"]')
+              ?.focus({ preventScroll: true });
+            return;
+          }
           if (d.item !== undefined) return pick(+d.item);
           if (d.variant !== undefined) {
             state.variant = variants[d.variant].id;
