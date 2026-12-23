@@ -406,6 +406,7 @@
         variantDrag = null;
       let selected = new Set(),
         filter = "all",
+        paged = false,
         collapsed = new Set(),
         history = [],
         future = [],
@@ -492,9 +493,15 @@
         d.onclick = () => {
           selected.clear();
           drag = [];
+          if (key === "all") {
+            paged = false;
+            collapsed.clear();
+            $("search").value = "";
+          }
           filter = key;
           page = 0;
           render();
+          $("content").scrollTop = 0;
         };
         if (type) {
           droppable(d, type, value);
@@ -598,29 +605,44 @@
         );
         const order = new Map([...db.groups, null].map((g, n) => [g, n]));
         visible.sort((a, b) => order.get(a.group) - order.get(b.group));
-        let pages = Math.max(1, Math.ceil(visible.length / 75));
+        let pages = Math.max(1, paged ? Math.ceil(visible.length / 75) : 1);
         page = Math.min(page, pages - 1);
-        const slice = visible.slice(page * 75, page * 75 + 75);
+        const slice = paged
+          ? visible.slice(page * 75, page * 75 + 75)
+          : visible;
         c.innerHTML =
-          "<button id=prev>←</button> " +
-          (page + 1) +
-          " / " +
-          pages +
-          " <button id=next>→</button> · " +
+          (paged
+            ? "<button id=prev>←</button> " +
+              (page + 1) +
+              " / " +
+              pages +
+              " <button id=next>→</button> · "
+            : "") +
           visible.length +
-          " matching · Header checkbox selects all matches";
-        $("prev").disabled = !page;
-        $("next").disabled = page === pages - 1;
-        $("prev").onclick = () => {
+          " options · Header checkbox selects all matches " +
+          (visible.length > 75
+            ? '<button id="togglePages">' +
+              (paged ? "Show all " + visible.length : "Use pages of 75") +
+              "</button>"
+            : "");
+        const navigate = (n) => {
           selected.clear();
-          page--;
+          page = n;
           render();
+          c.scrollTop = 0;
         };
-        $("next").onclick = () => {
-          selected.clear();
-          page++;
-          render();
-        };
+        if ($("togglePages"))
+          $("togglePages").onclick = () => {
+            paged = !paged;
+            collapsed.clear();
+            navigate(0);
+          };
+        if (paged) {
+          $("prev").disabled = !page;
+          $("next").disabled = page === pages - 1;
+          $("prev").onclick = () => navigate(page - 1);
+          $("next").onclick = () => navigate(page + 1);
+        }
         if (!db.items.length) {
           c.innerHTML =
             '<div class="empty"><h2>Start your master catalog</h2><p>Import a spreadsheet: A = Option Number, B = Option Name, C = Option Description.</p><button onclick="demo()">Load sample catalog</button></div>';
@@ -712,7 +734,9 @@
           if (expandedVariants.has(i.id)) renderVariants(body, i);
         }
         for (let g of [...db.groups, null]) {
-          let members = slice.filter((i) => i.group === g);
+          let members = slice.filter(
+            (i) => (order.has(i.group) ? i.group : null) === g,
+          );
           if (
             !members.length &&
             !(
@@ -998,7 +1022,8 @@
         const cache = new Map(),
           events = [],
           blocked = new Set(),
-          suspect = new Map();
+          suspect = new Map(),
+          originalRooms = new Map();
         const keys = (v) => v.keys.filter((k) => k.startsWith("assignments/"));
         async function assignments(v) {
           const batches = await pool(keys(v), async (key) => {
@@ -1043,6 +1068,7 @@
                 events.push(b);
                 for (const id of b.existing) {
                   if (blocked.has(id)) continue;
+                  originalRooms.set(id, before.get(id));
                   if (!suspect.has(id)) suspect.set(id, new Set());
                   b.added.forEach((r) => suspect.get(id).add(r));
                 }
@@ -1059,7 +1085,7 @@
           for (const i of db.items) {
             const remove = suspect.get(i.id);
             if (!remove || !i.override) continue;
-            const keep = i.rooms.filter((r) => !remove.has(r));
+            const keep = originalRooms.get(i.id);
             if (!keep.length || keep.length === i.rooms.length) continue;
             candidates.push({ i, keep });
           }
@@ -1088,11 +1114,11 @@
                 esc(i.name) +
                 "<br>Keep <b>" +
                 esc(names(keep)) +
-                "</b> · <details><summary>Current rooms (" +
+                "</b></label><details><summary>Current rooms (" +
                 i.rooms.length +
                 ")</summary>" +
                 esc(names(i.rooms)) +
-                "</details></label>",
+                "</details>",
             )
             .join("");
           modal(
@@ -1108,7 +1134,7 @@
               events.length +
               " overlapping batches</summary>" +
               summary +
-              '</details><p>These suggestions remove rooms added to previously assigned options in the same save as first assignments to other options. Some may be intentional. Review before applying.</p><button id="selectRepairs">Select all suggestions</button> <button id="clearRepairs">Clear</button><div id="repairRows" style="max-height:38vh;overflow:auto">' +
+              '</details><p>Keep the rooms saved just before each option’s earliest overlapping addition since its last room removal. Later intentional additions may also be lost. Review before applying.</p><button id="selectRepairs">Select all suggestions</button> <button id="clearRepairs">Clear</button><div id="repairRows" style="max-height:38vh;overflow:auto">' +
               rows +
               '</div><footer><button onclick="closeModal()">Cancel</button><button class="primary" disabled id="fixRooms">Apply to 0</button></footer>',
           );
