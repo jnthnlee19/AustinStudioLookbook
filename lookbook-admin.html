@@ -1284,6 +1284,33 @@
       #stage select {
         width: 100%;
       }
+      #stage .variantChoices {
+        display: grid;
+        gap: 6px;
+        max-height: 290px;
+        overflow: auto;
+        margin: 8px 0;
+      }
+      #stage .variantChoices button {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        white-space: normal;
+        text-align: left;
+        padding: 6px;
+      }
+      #stage .variantChoices img,
+      #stage .rail a img {
+        width: 60px;
+        height: 54px;
+        object-fit: contain;
+        border-radius: 4px;
+        background: #f4f4f1;
+      }
+      #stage .choose:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
       #stage .choose {
         width: 100%;
         padding: 13px;
@@ -1331,12 +1358,80 @@
         <button id="closePreview">Close</button>
       </div>
       <div style="padding: 12px; text-align: center; font-size: 12px">
-        Simulation only · Selections and upgrade status are temporary
+        Preview choices are saved in this browser only · Upgrade status is
+        simulated
       </div>
+      <details style="margin: 0 16px 12px">
+        <summary id="choiceCount"></summary>
+        <div id="choiceList"></div>
+      </details>
       <div id="stage"></div>
     </div>
     <script>
       let viewing = null;
+      const choiceKey = "studioPreviewChoice:";
+      function readChoice(id) {
+        try {
+          return JSON.parse(localStorage.getItem(choiceKey + id));
+        } catch {
+          return null;
+        }
+      }
+      function saveChoice(item, variant, remove = false) {
+        try {
+          if (remove) localStorage.removeItem(choiceKey + item.id);
+          else
+            localStorage.setItem(
+              choiceKey + item.id,
+              JSON.stringify({
+                optionNumber: item.id,
+                variantId: variant?.id ?? null,
+                variantName: variant?.name ?? null,
+              }),
+            );
+          return true;
+        } catch {
+          alert("Could not save preview choice. Check browser storage.");
+          return false;
+        }
+      }
+      function showChoices() {
+        const list = $("choiceList");
+        list.replaceChildren();
+        for (const i of db.items) {
+          const record = readChoice(i.id);
+          if (!record) continue;
+          const v = i.variants?.find(
+            (v) => v.id === record.variantId && v.active !== false,
+          );
+          const row = document.createElement("div");
+          row.style.cssText =
+            "padding:8px 0;border-bottom:1px solid #ccc;display:flex;align-items:center;gap:8px";
+          const name = document.createElement("span");
+          name.style.flex = "1";
+          name.textContent = [
+            i.id,
+            i.name,
+            v?.name ||
+              (record.variantId ? record.variantName + " (unavailable)" : ""),
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          const remove = document.createElement("button");
+          remove.textContent = "Remove";
+          remove.onclick = () => {
+            if (saveChoice(i, null, true)) {
+              if (viewing.item === i.id) viewing.variant = null;
+              drawPreview();
+            }
+          };
+          row.append(name, previewButton("option", i.id), remove);
+          list.append(row);
+        }
+        $("choiceCount").textContent =
+          "Saved preview selections (" + list.childElementCount + ")";
+      }
+
       function previewButton(kind, id) {
         const b = document.createElement("button");
         b.className = "previewLink";
@@ -1361,7 +1456,6 @@
       });
       $("screenSize").onchange = fitPreview;
       $("tier").onchange = () => {
-        viewing.chosen = null;
         drawPreview();
       };
       function fitPreview() {
@@ -1390,9 +1484,12 @@
         const variants = (item?.variants || []).filter(
           (v) => v.active !== false,
         );
-        const variant =
-          variants.find((v) => v.id === state.variant) || variants[0];
-        const selected = JSON.stringify([item?.id, variant?.id]);
+        showChoices();
+        const record = item && readChoice(item.id);
+        state.item = item?.id;
+        const variant = variants.find((v) => v.id === record?.variantId);
+        const selected =
+          !!record && (variant || (!variants.length && !record.variantId));
         const warnings = [];
         const img = (url, alt = "") =>
           url
@@ -1479,9 +1576,7 @@
           }
         }
         if (item) {
-          const source = [variant, item, db.entities[item.group]].find(
-            (x) => x?.image,
-          );
+          const source = [item, db.entities[item.group]].find((x) => x?.image);
           const images = source
             ? [source, ...(source.gallery || [])].map(
                 (x) => endpoint + "thumb/" + encodeURIComponent(x.image),
@@ -1505,7 +1600,7 @@
             '<div class="product"><div>' +
             (current
               ? '<img class="hero" alt="' +
-                esc(variant?.name || item.name) +
+                esc(item.name) +
                 '" src="' +
                 esc(current.replace("key=thumb/", "key=image/")) +
                 '">'
@@ -1524,28 +1619,67 @@
             "</h3><p>" +
             esc(item.description) +
             "</p>";
-          if (variant)
+          if (variants.length) {
             html +=
-              "<strong>" +
-              esc(variant.name) +
-              "</strong>" +
-              rail(
-                "variant",
-                variants,
-                variants.indexOf(variant),
-                (v) => img(photo(v, item)) + esc(v.name),
-              ) +
-              "<p>" +
-              esc(variant.description) +
-              "</p>";
+              '<small>Choose a variant</small><div class="variantChoices">' +
+              variants
+                .map((v, n) =>
+                  tile(
+                    "variant",
+                    n,
+                    v === variant,
+                    img(photo(v, item)) +
+                      "<span>" +
+                      esc(v.name) +
+                      (v === variant ? " ✓" : "") +
+                      "</span>",
+                  ),
+                )
+                .join("") +
+              "</div>";
+            if (variant) {
+              html +=
+                "<p><strong>" +
+                esc(variant.name) +
+                "</strong><br>" +
+                esc(variant.description) +
+                "</p>";
+              if (variant.image)
+                html +=
+                  '<div class="rail">' +
+                  [variant, ...(variant.gallery || [])]
+                    .map(
+                      (v, n) =>
+                        '<a target="_blank" rel="noopener" href="' +
+                        endpoint +
+                        "image/" +
+                        encodeURIComponent(v.image) +
+                        '">' +
+                        img(
+                          endpoint + "thumb/" + encodeURIComponent(v.image),
+                          "View " + variant.name + " photo " + (n + 1),
+                        ) +
+                        "</a>",
+                    )
+                    .join("") +
+                  "</div>";
+            }
+          }
           if (rooms.length)
             html +=
               "<small>Applies to</small><p>" + esc(rooms.join(" · ")) + "</p>";
           html +=
-            '<button class="choose" data-choose="1">' +
-            (state.chosen === selected
-              ? "✓ Selected · Undo"
-              : "Select this option") +
+            '<button class="choose" data-choose="1" ' +
+            (variants.length && !variant ? "disabled" : "") +
+            ">" +
+            (selected
+              ? "✓ Saved · " +
+                esc(item.id) +
+                (variant ? " · " + esc(variant.name) : "") +
+                " · Remove"
+              : variants.length
+                ? "Choose a variant to save"
+                : "Save this option") +
             "</button></div></div>";
           if (warnings.length)
             html +=
@@ -1554,12 +1688,14 @@
               "</div>";
         }
         const scroll = [
-          ...stage.querySelectorAll(".rail,.cards,.materials,.list"),
+          ...stage.querySelectorAll(
+            ".rail,.cards,.materials,.list,.variantChoices",
+          ),
         ].map((el) => [el.scrollLeft, el.scrollTop]);
         stage.innerHTML = html + "</section>";
         fitPreview();
         stage
-          .querySelectorAll(".rail,.cards,.materials,.list")
+          .querySelectorAll(".rail,.cards,.materials,.list,.variantChoices")
           .forEach((el, n) => {
             if (scroll[n]) el.scrollTo(...scroll[n]);
           });
@@ -1577,12 +1713,10 @@
           const d = b.dataset;
           if (d.item !== undefined) return pick(+d.item);
           if (d.variant !== undefined) {
-            state.variant = variants[d.variant].id;
-            state.photo = 0;
+            saveChoice(item, variants[d.variant]);
           }
           if (d.photo !== undefined) state.photo = +d.photo;
-          if (d.choose)
-            state.chosen = state.chosen === selected ? null : selected;
+          if (d.choose) saveChoice(item, variant, !!selected);
           drawPreview();
         };
       }
