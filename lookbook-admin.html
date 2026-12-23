@@ -487,6 +487,7 @@
             e.stopPropagation();
             configure(type + "s", value);
           };
+          if (type === "group") d.append(previewButton("group", value));
           d.append(edit);
         }
         $("sidebar").append(d);
@@ -497,6 +498,7 @@
         $("sidebar").append(h);
       }
       function render() {
+        drawPreview();
         let s = $("sidebar");
         s.innerHTML = "";
         heading("Catalog");
@@ -676,7 +678,11 @@
           let review = document.createElement("button");
           review.textContent = i.review || "Needs review";
           review.onclick = () => bulk([i]);
-          tr.cells[3].append(document.createElement("br"), review);
+          tr.cells[3].append(
+            document.createElement("br"),
+            previewButton("option", i.id),
+            review,
+          );
           body.append(tr);
           if (expandedVariants.has(i.id)) renderVariants(body, i);
         }
@@ -721,7 +727,7 @@
               change(() => {
                 db.groupDisplay = { ...db.groupDisplay, [g]: sel.value };
               });
-            tr.firstElementChild.append(sel);
+            tr.firstElementChild.append(sel, previewButton("group", g));
             const p = document.createElement("span");
             p.className = "thumb";
             p.style.display = "inline-grid";
@@ -1120,6 +1126,466 @@
         page = 0;
         render();
       };
+    </script>
+    <style>
+      .previewLink {
+        color: #146458;
+        margin: 3px;
+        font-size: 12px;
+        padding: 5px 8px;
+      }
+      #previewPane {
+        position: fixed;
+        inset: 0 0 0 auto;
+        width: min(55vw, 960px);
+        min-width: min(470px, 100vw);
+        background: #eeeae3;
+        color: #263d37;
+        z-index: 20;
+        box-shadow: -10px 0 38px #15232926;
+        overflow: auto;
+        overscroll-behavior: contain;
+      }
+      body:has(#previewPane:not([hidden])) .layout {
+        margin-right: min(55vw, 960px);
+      }
+      #previewPane .tools {
+        position: sticky;
+        top: 0;
+        background: #182333;
+        color: white;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        flex-wrap: wrap;
+        padding: 12px;
+        z-index: 1;
+      }
+      #previewPane .tools strong {
+        margin-right: auto;
+      }
+      #previewPane button[aria-pressed="true"] {
+        border-color: #175e51;
+        box-shadow: inset 0 0 0 2px #175e51;
+        background: #eaf5ef;
+      }
+      #previewPane button:focus-visible {
+        outline: 3px solid #c77c30;
+      }
+      #stage {
+        max-width: 100%;
+        margin: auto;
+        container-type: inline-size;
+        background: #fffdf9;
+        overflow-wrap: anywhere;
+      }
+      #stage section {
+        padding: 24px;
+      }
+      #stage h2,
+      #stage h3 {
+        font: normal 28px/1.15 Georgia;
+        color: #24423a;
+        text-transform: none;
+        letter-spacing: 0;
+        margin: 8px 0 16px;
+      }
+      #stage h3 {
+        font-size: 24px;
+      }
+      #stage small {
+        font: 600 11px/1.5 system-ui;
+        letter-spacing: 1px;
+        color: #537369;
+        text-transform: uppercase;
+      }
+      #stage p {
+        line-height: 1.55;
+        white-space: pre-line;
+      }
+      #stage .product {
+        display: grid;
+        grid-template-columns: 1.2fr 1fr;
+        gap: 24px;
+        margin-top: 18px;
+      }
+      #stage .product > div {
+        min-width: 0;
+      }
+      #stage .hero {
+        width: 100%;
+        height: clamp(210px, 38cqw, 405px);
+        object-fit: contain;
+        background: #f2f1eb;
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+      }
+      #stage .rail {
+        display: flex;
+        gap: 7px;
+        overflow: auto;
+        padding: 5px 2px 12px;
+      }
+      #stage .rail button {
+        padding: 5px;
+        flex: none;
+        max-width: 160px;
+        white-space: normal;
+      }
+      #stage img {
+        display: block;
+      }
+      #stage .rail img {
+        width: 56px;
+        height: 52px;
+        object-fit: cover;
+        margin: auto;
+      }
+      #stage .swatch img {
+        border-radius: 50%;
+        margin-bottom: 6px;
+      }
+      #stage .cards,
+      #stage .materials {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(155px, 100%), 1fr));
+        gap: 10px;
+        max-height: 310px;
+        overflow: auto;
+      }
+      #stage .materials {
+        grid-template-columns: repeat(auto-fill, minmax(min(105px, 100%), 1fr));
+      }
+      #stage .cards button,
+      #stage .materials button {
+        text-align: left;
+        white-space: normal;
+      }
+      #stage .cards img,
+      #stage .materials img {
+        width: 100%;
+        aspect-ratio: 1.45;
+        object-fit: cover;
+        margin-bottom: 7px;
+      }
+      #stage .materials img {
+        aspect-ratio: 1;
+      }
+      #stage .list {
+        display: grid;
+        gap: 4px;
+        max-height: 210px;
+        overflow: auto;
+      }
+      #stage .list button {
+        text-align: left;
+      }
+      #stage select {
+        width: 100%;
+      }
+      #stage .choose {
+        width: 100%;
+        padding: 13px;
+        background: #224e42;
+        color: white;
+        margin-top: 18px;
+      }
+      #stage .warnings {
+        background: #fff1d7;
+        padding: 12px;
+        color: #79531f;
+        margin-top: 18px;
+        font-size: 13px;
+      }
+      @container (max-width:590px) {
+        #stage .product {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        #stage section {
+          padding: 16px;
+        }
+      }
+      @media (max-width: 900px) {
+        #previewPane {
+          width: 100%;
+        }
+        body:has(#previewPane:not([hidden])) .layout {
+          margin-right: 0;
+        }
+      }
+    </style>
+    <div id="previewPane" hidden role="region" aria-label="Product preview">
+      <div class="tools">
+        <strong>Product preview</strong>
+        <select id="screenSize" aria-label="Preview size">
+          <option value="960">Desktop</option>
+          <option value="700">Tablet</option>
+          <option value="375">Mobile</option>
+        </select>
+        <select id="tier" aria-label="Simulated availability">
+          <option>Included</option>
+          <option>Upgrade</option>
+        </select>
+        <button id="closePreview">Close</button>
+      </div>
+      <div style="padding: 12px; text-align: center; font-size: 12px">
+        Simulation only · Selections and upgrade status are temporary
+      </div>
+      <div id="stage"></div>
+    </div>
+    <script>
+      let viewing = null;
+      function previewButton(kind, id) {
+        const b = document.createElement("button");
+        b.className = "previewLink";
+        b.textContent = "Preview";
+        b.onclick = (e) => {
+          e.stopPropagation();
+          viewing = { kind, id, photo: 0 };
+          $("previewPane").hidden = false;
+          $("previewPane").scrollTop = 0;
+          drawPreview();
+        };
+        return b;
+      }
+      function closePreview() {
+        viewing = null;
+        $("previewPane").hidden = true;
+        $("tier").selectedIndex = 0;
+      }
+      $("closePreview").onclick = closePreview;
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !$("dialog").open) closePreview();
+      });
+      $("screenSize").onchange = fitPreview;
+      $("tier").onchange = () => {
+        viewing.chosen = null;
+        drawPreview();
+      };
+      function fitPreview() {
+        const width = Number($("screenSize").value);
+        const stage = $("stage");
+        stage.style.width = width + "px";
+        stage.style.maxWidth = "none";
+        stage.style.zoom = Math.min(1, $("previewPane").clientWidth / width);
+      }
+      new ResizeObserver(() => {
+        if (viewing) fitPreview();
+      }).observe($("previewPane"));
+      function drawPreview() {
+        const state = viewing;
+        if (!state) return;
+        const stage = $("stage"),
+          group = state.kind === "group",
+          id = state.id;
+        const items = db.items.filter((i) =>
+          group ? i.group === id : i.id === id,
+        );
+        if (group ? !db.groups.includes(id) : !items.length)
+          return closePreview();
+        const type = group ? db.groupDisplay[id] || "Image cards" : "Option";
+        const item = items.find((i) => i.id === state.item) || items[0];
+        const variants = (item?.variants || []).filter(
+          (v) => v.active !== false,
+        );
+        const variant =
+          variants.find((v) => v.id === state.variant) || variants[0];
+        const selected = JSON.stringify([item?.id, variant?.id]);
+        const warnings = [];
+        const img = (url, alt = "") =>
+          url
+            ? '<img loading="lazy" alt="' +
+              esc(alt) +
+              '" src="' +
+              esc(url) +
+              '">'
+            : "<span>Image needed</span>";
+        const tile = (key, n, active, body) =>
+          "<button data-" +
+          key +
+          '="' +
+          n +
+          '" aria-pressed="' +
+          active +
+          '">' +
+          body +
+          "</button>";
+        const rail = (key, list, active, render) =>
+          '<div class="rail ' +
+          (key === "photo" ? "" : "swatch") +
+          '">' +
+          list
+            .map((v, n) => tile(key, n, n === active, render(v, n)))
+            .join("") +
+          "</div>";
+        let html = "<section><small>" + esc(type) + "</small>";
+        if (group) {
+          html += "<h2>" + esc(label(id)) + "</h2>";
+          if (!items.length)
+            html += "<p>Assign options to this group to preview them.</p>";
+          else if (type === "Dropdown")
+            html +=
+              '<select aria-label="Product" id="productPicker">' +
+              items
+                .map(
+                  (i, n) =>
+                    '<option value="' +
+                    n +
+                    '" ' +
+                    (i === item ? "selected" : "") +
+                    ">" +
+                    esc(i.name) +
+                    " · " +
+                    esc(i.id) +
+                    "</option>",
+                )
+                .join("") +
+              "</select>";
+          else if (type === "Product with swatches")
+            html += rail(
+              "item",
+              items,
+              items.indexOf(item),
+              (i) => img(photo(i)) + esc(i.name),
+            );
+          else {
+            const mode =
+              type === "Standard list"
+                ? "list"
+                : type === "Material gallery"
+                  ? "materials"
+                  : "cards";
+            html +=
+              '<div class="' +
+              mode +
+              '">' +
+              items
+                .map((i, n) =>
+                  tile(
+                    "item",
+                    n,
+                    i === item,
+                    (mode === "list" ? "" : img(photo(i))) +
+                      esc(i.name) +
+                      (mode === "materials"
+                        ? ""
+                        : "<br><small>" + esc(i.id) + "</small>"),
+                  ),
+                )
+                .join("") +
+              "</div>";
+          }
+        }
+        if (item) {
+          const source = [variant, item, db.entities[item.group]].find(
+            (x) => x?.image,
+          );
+          const images = source
+            ? [source, ...(source.gallery || [])].map(
+                (x) => endpoint + "thumb/" + encodeURIComponent(x.image),
+              )
+            : [photo(item)].filter(Boolean);
+          state.photo = Math.min(state.photo, Math.max(0, images.length - 1));
+          const current = images[state.photo];
+          const rooms = roomsFor(item).map(label);
+          if (!current) warnings.push("Missing image");
+          if (variant && !variant.image && current)
+            warnings.push("This variant uses a fallback image");
+          if (!rooms.length) warnings.push("No rooms assigned");
+          if (!item.group) warnings.push("Ungrouped option");
+          if (!item.name?.trim()) warnings.push("Missing option name");
+          if (!item.description?.trim()) warnings.push("Missing description");
+          if (!item.review || item.review === "Needs review")
+            warnings.push("Needs review");
+          if (item.variants?.length && !variants.length)
+            warnings.push("All variants are inactive");
+          html +=
+            '<div class="product"><div>' +
+            (current
+              ? '<img class="hero" alt="' +
+                esc(variant?.name || item.name) +
+                '" src="' +
+                esc(current.replace("key=thumb/", "key=image/")) +
+                '">'
+              : '<div class="hero">No image available</div>');
+          if (images.length > 1)
+            html += rail("photo", images, state.photo, (src, n) =>
+              img(src, "Image " + (n + 1)),
+            );
+          html +=
+            "</div><div><small>" +
+            esc(item.id) +
+            " · " +
+            esc($("tier").value) +
+            "</small><h3>" +
+            esc(item.name) +
+            "</h3><p>" +
+            esc(item.description) +
+            "</p>";
+          if (variant)
+            html +=
+              "<strong>" +
+              esc(variant.name) +
+              "</strong>" +
+              rail(
+                "variant",
+                variants,
+                variants.indexOf(variant),
+                (v) => img(photo(v, item)) + esc(v.name),
+              ) +
+              "<p>" +
+              esc(variant.description) +
+              "</p>";
+          if (rooms.length)
+            html +=
+              "<small>Applies to</small><p>" + esc(rooms.join(" · ")) + "</p>";
+          html +=
+            '<button class="choose" data-choose="1">' +
+            (state.chosen === selected
+              ? "✓ Selected · Undo"
+              : "Select this option") +
+            "</button></div></div>";
+          if (warnings.length)
+            html +=
+              '<div class="warnings">Catalog checks · ' +
+              warnings.join(" · ") +
+              "</div>";
+        }
+        const scroll = [
+          ...stage.querySelectorAll(".rail,.cards,.materials,.list"),
+        ].map((el) => [el.scrollLeft, el.scrollTop]);
+        stage.innerHTML = html + "</section>";
+        fitPreview();
+        stage
+          .querySelectorAll(".rail,.cards,.materials,.list")
+          .forEach((el, n) => {
+            if (scroll[n]) el.scrollTo(...scroll[n]);
+          });
+        function pick(n) {
+          state.item = items[n].id;
+          state.variant = null;
+          state.photo = 0;
+          drawPreview();
+        }
+        if ($("productPicker"))
+          $("productPicker").onchange = (e) => pick(Number(e.target.value));
+        stage.onclick = (e) => {
+          const b = e.target.closest("button");
+          if (!b) return;
+          const d = b.dataset;
+          if (d.item !== undefined) return pick(+d.item);
+          if (d.variant !== undefined) {
+            state.variant = variants[d.variant].id;
+            state.photo = 0;
+          }
+          if (d.photo !== undefined) state.photo = +d.photo;
+          if (d.choose)
+            state.chosen = state.chosen === selected ? null : selected;
+          drawPreview();
+        };
+      }
     </script>
     <script src="/catalog-cloud.js"></script>
     <script>
