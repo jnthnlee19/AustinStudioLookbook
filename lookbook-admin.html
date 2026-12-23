@@ -1421,7 +1421,10 @@
           remove.textContent = "Remove";
           remove.onclick = () => {
             if (saveChoice(i, null, true)) {
-              if (viewing.item === i.id) viewing.variant = null;
+              if (viewing.item === i.id) {
+                viewing.variant = null;
+                viewing.photo = 0;
+              }
               drawPreview();
             }
           };
@@ -1576,7 +1579,10 @@
           }
         }
         if (item) {
-          const source = [item, db.entities[item.group]].find((x) => x?.image);
+          const shown = variants.find((v) => v.id === state.variant && v.image);
+          const source = [shown, item, db.entities[item.group]].find(
+            (x) => x?.image,
+          );
           const images = source
             ? [source, ...(source.gallery || [])].map(
                 (x) => endpoint + "thumb/" + encodeURIComponent(x.image),
@@ -1600,15 +1606,29 @@
             '<div class="product"><div>' +
             (current
               ? '<img class="hero" alt="' +
-                esc(item.name) +
+                esc(shown?.name || item.name) +
                 '" src="' +
                 esc(current.replace("key=thumb/", "key=image/")) +
                 '">'
               : '<div class="hero">No image available</div>');
-          if (images.length > 1)
+          if (images.length > 1) {
             html += rail("photo", images, state.photo, (src, n) =>
               img(src, "Image " + (n + 1)),
             );
+            html +=
+              '<div style="display:flex;align-items:center;justify-content:space-between"><button data-photo="' +
+              ((state.photo + images.length - 1) % images.length) +
+              '" aria-label="Previous photo">←</button><small>' +
+              (state.photo + 1) +
+              " / " +
+              images.length +
+              '</small><button data-photo="' +
+              ((state.photo + 1) % images.length) +
+              '" aria-label="Next photo">→</button></div>';
+          }
+          if (shown)
+            html +=
+              '<p><button data-original="1">View option image</button></p>';
           html +=
             "</div><div><small>" +
             esc(item.id) +
@@ -1644,25 +1664,6 @@
                 "</strong><br>" +
                 esc(variant.description) +
                 "</p>";
-              if (variant.image)
-                html +=
-                  '<div class="rail">' +
-                  [variant, ...(variant.gallery || [])]
-                    .map(
-                      (v, n) =>
-                        '<a target="_blank" rel="noopener" href="' +
-                        endpoint +
-                        "image/" +
-                        encodeURIComponent(v.image) +
-                        '">' +
-                        img(
-                          endpoint + "thumb/" + encodeURIComponent(v.image),
-                          "View " + variant.name + " photo " + (n + 1),
-                        ) +
-                        "</a>",
-                    )
-                    .join("") +
-                  "</div>";
             }
           }
           if (rooms.length)
@@ -1699,6 +1700,17 @@
           .forEach((el, n) => {
             if (scroll[n]) el.scrollTo(...scroll[n]);
           });
+        const activeThumb = stage.querySelector(
+          '.rail [data-photo][aria-pressed="true"]',
+        );
+        if (activeThumb) {
+          const strip = activeThumb.parentElement;
+          strip.scrollLeft +=
+            activeThumb.getBoundingClientRect().left /
+              Number(stage.style.zoom) -
+            strip.getBoundingClientRect().left / Number(stage.style.zoom) -
+            (strip.clientWidth - activeThumb.offsetWidth) / 2;
+        }
         function pick(n) {
           state.item = items[n].id;
           state.variant = null;
@@ -1713,7 +1725,13 @@
           const d = b.dataset;
           if (d.item !== undefined) return pick(+d.item);
           if (d.variant !== undefined) {
+            state.variant = variants[d.variant].id;
+            state.photo = 0;
             saveChoice(item, variants[d.variant]);
+          }
+          if (d.original || (d.choose && selected)) {
+            state.variant = null;
+            state.photo = 0;
           }
           if (d.photo !== undefined) state.photo = +d.photo;
           if (d.choose) saveChoice(item, variant, !!selected);
